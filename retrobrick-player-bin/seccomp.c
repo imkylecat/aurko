@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -71,6 +72,13 @@ int main(int argc, char **argv) {
                          SCMP_A1(SCMP_CMP_MASKED_EQ, 0xFFFFFFFFu, (scmp_datum_t)TIOCSTI)), "TIOCSTI");
   check(seccomp_rule_add(ctx, SCMP_ACT_ERRNO(EPERM), SCMP_SYS(ioctl), 1,
                          SCMP_A1(SCMP_CMP_MASKED_EQ, 0xFFFFFFFFu, (scmp_datum_t)TIOCLINUX)), "TIOCLINUX");
+
+  // a core size other than 1 byte would hand crashes to the system's crash handler, so
+  // pretend to change it
+  check(seccomp_rule_add(ctx, SCMP_ACT_ERRNO(0), SCMP_SYS(setrlimit), 1,
+                         SCMP_A0(SCMP_CMP_EQ, RLIMIT_CORE)), "setrlimit");
+  check(seccomp_rule_add(ctx, SCMP_ACT_ERRNO(0), SCMP_SYS(prlimit64), 2,
+                         SCMP_A1(SCMP_CMP_EQ, RLIMIT_CORE), SCMP_A2(SCMP_CMP_NE, 0)), "prlimit64");
 
   // every socket family but local, IPv4, IPv6 and netlink
   for (int family = 0; family < AF_MAX; family++)

@@ -1,7 +1,8 @@
 # Runs as the user, so it can only touch what that user owns.
 _cleanup='
   data="$1/.local/share/retrobrick-player"
-  [ -f "$data/.sandbox" ] && [ ! -L "$data" ] || exit 0
+  [ -f "$data/.machine-id" ] || [ -f "$data/.sandbox" ] || exit 0
+  [ ! -L "$data" ] || exit 0
 
   rm -rf --one-file-system -- "$data" && echo "Removed $data"
 '

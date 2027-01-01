@@ -2,8 +2,10 @@
 
 pkgname=retrobrick-player-bin
 pkgver=0.04.85.26357
-pkgrel=2
+pkgrel=3
 _app=33f17d17bd1f25c6836416aa2353f534cb013424cd904142cad930bfeff56bff
+# the Windows launcher, which has the icon; it does not need to follow the player
+_icon=9465fcfa15598b8976ac997070117f86ddd64be1d775566847ec361b8ecf7d4c
 pkgdesc="Retrobrick game client, run in a sandbox"
 arch=('x86_64')
 url="https://www.retrobrick.net"
@@ -15,11 +17,13 @@ depends=(
   'glib2'
   'glibc'
   'gtk3'
+  'hicolor-icon-theme'
   'iproute2'
   'libgcc'
   'libglvnd'
-  'libstdc++'
+  'libnotify'
   'libpulse'
+  'libstdc++'
   'openbox'
   'openssl-3'
   'passt'
@@ -27,13 +31,14 @@ depends=(
   'pipewire-pulse'
   'sdl2'
   'systemd'
+  'util-linux'
   'webkit2gtk-4.1'
   'wireplumber'
   'xdg-utils'
   'xorg-xwayland'
   'zlib'
 )
-makedepends=('libseccomp')
+makedepends=('icoutils' 'imagemagick' 'libseccomp')
 checkdepends=('desktop-file-utils')
 provides=('retrobrick-player')
 conflicts=('retrobrick-player')
@@ -41,6 +46,7 @@ options=('!strip' '!debug')
 install=retrobrick-player.install
 source=(
   "${pkgname}-${pkgver}.tar.gz::https://cdn.retrobrick.net/setup/packages/${_app}.tar.gz"
+  "${pkgname}-icon-${_icon::8}.exe::https://cdn.retrobrick.net/setup/launchers/${_icon}/RetrobrickPlayerLauncher.exe"
   'retrobrick-player.sh'
   'sandbox.sh'
   'sound.conf'
@@ -51,22 +57,26 @@ source=(
 noextract=("${pkgname}-${pkgver}.tar.gz")
 sha256sums=(
   "$_app"
+  "$_icon"
   '727ed0296bbb318218efd15c4c6cafe9969df2565712cd58c41ab70eb27dfe77'
-  '85e26e216426010024fcb3694410704e4f682a81d9566a5c71e1f7f5eec2cafb'
+  '71927ad04a3de2636581f2b4671df6b058afdba256c7fbca152a085daa224976'
   '057c527a27419c10c30e6276ca7ce2158c6b863e2c70c61acb457bc650677f72'
   '53190a9e4b5a835fc8d47f52b401687322632eab59d239b031b4e2b5eb244ba6'
-  'd2083693fd2abcd0fe5b01002706b95bf955d64c3a9b8dde874eb3e12cae17c3'
-  '3183f53a6286ddb47ea7f20c709aa29a781cfc92b7158f14d4ac36e7c718dabd'
+  'c7acfc20bbfea1c19bf050cc0a4112366a017cf1f37abcbcf893939dbd8c2d99'
+  '696fdacb43fb752f1b0cf2bbc41ad87db694b4337ccd3ef00965dbeedc3eb9e7'
 )
 
 prepare() {
-  install -d player
+  install -d player icons
   bsdtar -xf "${pkgname}-${pkgver}.tar.gz" -C player
 
   # the archive marks every file as writable and executable
   find player -type d -exec chmod 755 {} +
   find player -type f -exec chmod 644 {} +
   chmod 755 player/bin/UniversalClient
+
+  wrestool -x -t14 "${pkgname}-icon-${_icon::8}.exe" -o icons/player.ico
+  magick icons/player.ico -set filename:size '%wx%h' 'icons/%[filename:size].png'
 }
 
 build() {
@@ -90,4 +100,10 @@ package() {
   install -Dm755 sandbox.sh "${pkgdir}/usr/lib/retrobrick-player/sandbox"
   install -Dm644 sound.conf openbox.xml seccomp.bpf -t "${pkgdir}/usr/lib/retrobrick-player"
   install -Dm644 retrobrick-player.desktop -t "${pkgdir}/usr/share/applications"
+
+  local size
+  for size in 16 24 32 48 64 96 128 256; do
+    install -Dm644 "icons/${size}x${size}.png" \
+      "${pkgdir}/usr/share/icons/hicolor/${size}x${size}/apps/retrobrick-player.png"
+  done
 }
