@@ -1,0 +1,65 @@
+pkgname=grok-build-desktop-nightly-bin
+pkgver=3.37.16
+pkgrel=1
+_commit=b7b4243f6016b72ab537fdd4a5a646f1efb5997d
+pkgdesc="Grok Build desktop app, formerly Cursor (nightly channel)"
+arch=('x86_64' 'aarch64')
+url="https://www.cursor.com"
+license=('LicenseRef-Cursor_EULA')
+depends=(
+  'alsa-lib'
+  'at-spi2-core'
+  'cairo'
+  'dbus'
+  'expat'
+  'glib2'
+  'glibc'
+  'gtk3'
+  'hicolor-icon-theme'
+  'libcups'
+  'libgcc'
+  'libstdc++'
+  'libx11'
+  'libxcb'
+  'libxcomposite'
+  'libxdamage'
+  'libxext'
+  'libxfixes'
+  'libxkbcommon'
+  'libxkbfile'
+  'libxrandr'
+  'mesa'
+  'nspr'
+  'nss'
+  'pango'
+  'systemd-libs'
+  'xdg-utils'
+)
+optdepends=(
+  'libdbusmenu-glib: KDE global menu support'
+  'libnotify: desktop notifications'
+  'org.freedesktop.secrets: credential storage'
+)
+provides=('cursor')
+conflicts=('cursor' 'cursor-bin' 'cursor-nightly-bin' 'cursor-early-access-bin' 'cursor-ide-bin' 'grok-cursor-bin' 'spacex-grok-build')
+options=('!strip' '!debug')
+
+source_x86_64=("https://downloads.cursor.com/production/${_commit}/linux/x64/deb/amd64/deb/cursor_${pkgver}_amd64.deb")
+source_aarch64=("https://downloads.cursor.com/production/${_commit}/linux/arm64/deb/arm64/deb/cursor_${pkgver}_arm64.deb")
+
+sha256sums_x86_64=('0ef2b85de75b187dda7a7a72ba3138d0b09cd5b8b27378981b527398a55ed433')
+sha256sums_aarch64=('ecd595cec64d91b3e93ca93b7539ce33cc39d5fb02d1e463d8dceaadaf09ade5')
+
+package() {
+  bsdtar -xf data.tar.xz -C "${pkgdir}"
+
+  mv "${pkgdir}/usr/share/zsh/vendor-completions" \
+    "${pkgdir}/usr/share/zsh/site-functions"
+  rm -r "${pkgdir}/etc/sysctl.d"
+
+  ln -s ../share/cursor/bin/cursor "${pkgdir}/usr/bin/cursor"
+  chmod 4755 "${pkgdir}/usr/share/cursor/chrome-sandbox"
+
+  install -Dm644 "${pkgdir}/usr/share/cursor/resources/app/LICENSE.txt" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}
