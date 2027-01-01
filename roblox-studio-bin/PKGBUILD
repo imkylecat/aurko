@@ -1,13 +1,29 @@
+# Maintainer: imkylecat <112365626+imkylecat@users.noreply.github.com>
+
 pkgname=roblox-studio-bin
 pkgver=0.751.0.7511608
-pkgrel=1
+pkgrel=2
 _guid=version-0f7d2691d8c34f57
 pkgdesc="Roblox Studio, run through Proton"
 arch=('x86_64')
 url="https://create.roblox.com"
 license=('LicenseRef-Roblox')
-depends=('bash' 'hicolor-icon-theme' 'python' 'steam')
+depends=(
+  'bash'
+  'coreutils'
+  'grep'
+  'hicolor-icon-theme'
+  'python'
+  'sed'
+  'steam'
+  'util-linux'
+)
 makedepends=('icoutils')
+checkdepends=(
+  'desktop-file-utils'
+  'libxml2'
+)
+optdepends=('proton-ge-custom-bin: native Wayland support')
 provides=('roblox-studio')
 conflicts=('roblox-studio' 'cider-studio' 'cider-studio-bin')
 options=('!strip' '!debug')
@@ -98,10 +114,10 @@ sha256sums=(
 
 prepare() {
   local entry dest
-  rm -rf studio
+  # the folder is named after the build, so files from an older one cannot linger
   for entry in "${_packages[@]}"; do
-    dest="studio/${entry#*:}"
-    mkdir -p "$dest"
+    dest="${_guid}/${entry#*:}"
+    install -d "$dest"
     # the archives use backslashes as path separators
     bsdtar -xf "${_guid}-${entry%%:*}.zip" -C "$dest" -s ',\\,/,g'
   done
@@ -111,18 +127,25 @@ prepare() {
     '<Settings>' \
     '	<ContentFolder>content</ContentFolder>' \
     '	<BaseUrl>http://www.roblox.com</BaseUrl>' \
-    '</Settings>' > studio/AppSettings.xml
+    '</Settings>' > "${_guid}/AppSettings.xml"
 
-  rm -rf icons
-  mkdir icons
-  wrestool -x -t14 studio/RobloxStudioBeta.exe -o icons/studio.ico
+  find "${_guid}" -type d -exec chmod 755 {} +
+  find "${_guid}" -type f -exec chmod 644 {} +
+
+  install -d icons
+  wrestool -x -t14 "${_guid}/RobloxStudioBeta.exe" -o icons/studio.ico
   icotool -x -o icons icons/studio.ico
+}
+
+check() {
+  bash -n roblox-studio.sh
+  desktop-file-validate roblox-studio.desktop
+  xmllint --noout roblox-studio.xml "${_guid}/AppSettings.xml"
 }
 
 package() {
   install -d "${pkgdir}/opt"
-  cp -r studio "${pkgdir}/opt/roblox-studio"
-  chmod -R u=rwX,go=rX "${pkgdir}/opt/roblox-studio"
+  cp -r --preserve=mode "${_guid}" "${pkgdir}/opt/roblox-studio"
 
   install -Dm755 roblox-studio.sh "${pkgdir}/usr/bin/roblox-studio"
   install -Dm644 roblox-studio.desktop -t "${pkgdir}/usr/share/applications"
@@ -134,6 +157,6 @@ package() {
       "${pkgdir}/usr/share/icons/hicolor/${size}x${size}/apps/roblox-studio.png"
   done
 
-  install -Dm644 studio/RobloxStudio_license.html \
+  install -Dm644 "${_guid}/RobloxStudio_license.html" \
     "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE.html"
 }
