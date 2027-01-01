@@ -1,0 +1,30 @@
+pkgname=grok-build-cli-alpha-bin
+pkgver=2.0.33
+pkgrel=1
+pkgdesc="Grok Build CLI, SpaceXAI's terminal coding agent (alpha channel)"
+arch=('x86_64' 'aarch64')
+url="https://grok.com/product/build"
+license=('LicenseRef-proprietary')
+provides=('grok' 'agent' 'agent-host')
+conflicts=('grok' 'grok-build' 'grok-build-bin' 'grok-build-git' 'grok-build-cli-bin')
+options=('!strip' '!debug' '!emptydirs')
+backup=('etc/grok/requirements.toml')
+
+source=("requirements.toml")
+source_x86_64=("agent-host-${pkgver}-linux-x86_64::https://x.ai/cli/unified-alpha/agent-host-${pkgver}-linux-x86_64")
+source_aarch64=("agent-host-${pkgver}-linux-aarch64::https://x.ai/cli/unified-alpha/agent-host-${pkgver}-linux-aarch64")
+
+sha256sums=('9919925e95236aa14c0ec6f830d1707bd39a188f1e6f7bd9f426b81171c68a0f')
+sha256sums_x86_64=('92c9800a80e115411683a33a58d1ffd143a5bf3d6b0af4c690662f6d36f4e800')
+sha256sums_aarch64=('4c32a1b9897ace0648b47711008e884cb3a767c88fe31f8a1fcf39dbe06e0c07')
+
+package() {
+  install -Dm755 "${srcdir}/agent-host-${pkgver}-linux-${CARCH}" \
+    "${pkgdir}/usr/bin/agent-host"
+
+  ln -s agent-host "${pkgdir}/usr/bin/grok"
+  ln -s agent-host "${pkgdir}/usr/bin/agent"
+
+  install -Dm644 "${srcdir}/requirements.toml" \
+    "${pkgdir}/etc/grok/requirements.toml"
+}
