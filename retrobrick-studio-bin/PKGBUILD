@@ -2,7 +2,7 @@
 
 pkgname=retrobrick-studio-bin
 pkgver=0.17.95.26364
-pkgrel=1
+pkgrel=2
 _app=74208d085ae16b8bd1413043028c8c587adde1726469166ed7bce95b6b5eddc2
 _content=8b76429ef696d211e7c93319a2c3d14dcffd1ee25b7112ec9c676629f21546e2
 _platform=854b4364243fdd520319bdc7dd66672b939b818c72ab35e066b902b88f355c47
@@ -13,17 +13,20 @@ license=('LicenseRef-Retrobrick')
 depends=(
   'bash'
   'bubblewrap'
-  'gamescope'
   'hicolor-icon-theme'
   'iproute2'
+  'libpulse'
+  'openbox'
   'passt'
   'pipewire'
   'pipewire-pulse'
   'python'
   'steam'
+  'systemd'
   'wireplumber'
+  'xorg-xwayland'
 )
-makedepends=('icoutils' 'imagemagick')
+makedepends=('icoutils' 'imagemagick' 'libseccomp')
 checkdepends=('desktop-file-utils')
 provides=('retrobrick-studio')
 conflicts=('retrobrick-studio')
@@ -37,6 +40,8 @@ source=(
   'retrobrick-studio.sh'
   'sandbox.sh'
   'sound.conf'
+  'openbox.xml'
+  'seccomp.c'
   'retrobrick-studio.desktop'
 )
 noextract=("${pkgname}"-{app,content,platform}"-${pkgver}.zip")
@@ -44,9 +49,11 @@ sha256sums=(
   "$_app"
   "$_content"
   "$_platform"
-  '4c353ac46183ff59ae624c0e33547fceaccd25c6bafa0d697bcdb71c058f2778'
-  '9da82945dab16e489c63a47e35a40d6033776e5022f86b8185487bfbe52d7799'
+  'c8995b1b09bb1a4134ccfadb600fa94f0c90c4f3c28f3d90d8da73c6a2211243'
+  '85e26e216426010024fcb3694410704e4f682a81d9566a5c71e1f7f5eec2cafb'
   '057c527a27419c10c30e6276ca7ce2158c6b863e2c70c61acb457bc650677f72'
+  '177ca67f9df4fcd75a86f4c0469f288f832939b4ee306543fc2d0ad4f0443005'
+  'd2083693fd2abcd0fe5b01002706b95bf955d64c3a9b8dde874eb3e12cae17c3'
   'a9d5963ecc6d08ad55e6175186c784783b5b02b892b83673277ba83047f352da'
 )
 
@@ -72,6 +79,12 @@ prepare() {
   magick icons/studio.ico -set filename:size '%wx%h' 'icons/%[filename:size].png'
 }
 
+build() {
+  # shellcheck disable=SC2086
+  gcc $CPPFLAGS $CFLAGS -o seccomp seccomp.c $LDFLAGS -lseccomp
+  ./seccomp proton > seccomp.bpf
+}
+
 check() {
   bash -n retrobrick-studio.sh
   bash -n sandbox.sh
@@ -86,7 +99,7 @@ package() {
 
   install -Dm755 retrobrick-studio.sh "${pkgdir}/usr/bin/retrobrick-studio"
   install -Dm755 sandbox.sh "${pkgdir}/usr/lib/retrobrick-studio/sandbox"
-  install -Dm644 sound.conf -t "${pkgdir}/usr/lib/retrobrick-studio"
+  install -Dm644 sound.conf openbox.xml seccomp.bpf -t "${pkgdir}/usr/lib/retrobrick-studio"
   install -Dm644 retrobrick-studio.desktop -t "${pkgdir}/usr/share/applications"
 
   local size

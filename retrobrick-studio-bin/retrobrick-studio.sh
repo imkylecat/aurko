@@ -101,8 +101,7 @@ find_runtime() {
   return 1
 }
 
-proton="${PROTONPATH:-$(find_proton)}" || die "no Proton found; install one from Steam (Library > Tools)"
-[[ -x $proton/proton ]] || die "no Proton in $proton"
+proton=$(find_proton) || die "no Proton found; install one from Steam (Library > Tools)"
 runtime=$(find_runtime "$proton") || die "the Steam Linux Runtime that ${proton##*/} needs is missing; install it from Steam"
 echo "Using $proton"
 
@@ -123,8 +122,7 @@ mkdir -p "$data/retrobrick-studio"/{.runtime,.steam,prefix}
 # The runtime makes a fresh copy of itself, and warns about each file it cannot hard link.
 exec 2> >(grep --line-buffered -v "^pressure-vessel-wrap.* W: " >&2)
 
-# One virtual desktop holds all of Studio's windows, since the private display shows one at a time.
-SANDBOX_NAME=retrobrick-studio exec /usr/lib/retrobrick-studio/sandbox \
+exec /usr/lib/retrobrick-studio/sandbox retrobrick-studio \
   --ro-bind /opt/retrobrick-studio /opt/retrobrick-studio \
   "${options[@]}" \
   --setenv STEAM_COMPAT_DATA_PATH /home/sandbox/prefix \
@@ -135,5 +133,4 @@ SANDBOX_NAME=retrobrick-studio exec /usr/lib/retrobrick-studio/sandbox \
   --setenv STEAM_COMPAT_APP_ID 0 \
   --setenv SteamAppId retrobrick-studio --setenv SteamGameId retrobrick-studio \
   --setenv WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS "--in-process-gpu --use-angle=vulkan" \
-  -- "${run[@]}" explorer.exe "/desktop=retrobrick-studio,${RETROBRICK_SIZE:-1600x900}" \
-  'Z:\opt\retrobrick-studio\RetrobrickStudioBeta.exe' "${args[@]}"
+  -- "${run[@]}" /opt/retrobrick-studio/RetrobrickStudioBeta.exe "${args[@]}"
