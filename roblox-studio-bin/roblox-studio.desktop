@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Roblox Studio
-Comment=Create Roblox experiences
+Comment=The all-in-one IDE for Roblox creation
 Exec=roblox-studio %u
 Icon=roblox-studio
 Terminal=false
