@@ -18,11 +18,17 @@ if [[ $(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n1) != "$latest
   exit 0
 fi
 
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
 declare -A sums
 for arch in x86_64 aarch64; do
-  sum=$(fetch "$feed/agent-host-$latest-linux-$arch.sha256" | cut -d' ' -f1)
-  [[ $sum =~ ^[0-9a-f]{64}$ ]] || { echo "bad checksum for $arch: '$sum'" >&2; exit 1; }
-  sums[$arch]=$sum
+  url=$feed/agent-host-$latest-linux-$arch
+  want=$(fetch "$url.sha256" | cut -d' ' -f1)
+  [[ $want =~ ^[0-9a-f]{64}$ ]] || { echo "bad checksum for $arch: '$want'" >&2; exit 1; }
+  curl -fsSL --retry 3 --max-time 600 -o "$tmp/$arch.zst" "$url.zst"
+  got=$(zstd -dc "$tmp/$arch.zst" | sha256sum | cut -d' ' -f1)
+  [[ $got == "$want" ]] || { echo "$arch build does not match its published checksum" >&2; exit 1; }
+  sums[$arch]=$(sha256sum "$tmp/$arch.zst" | cut -d' ' -f1)
 done
 
 sed -i -e "s/^pkgver=.*/pkgver=$latest/" -e 's/^pkgrel=.*/pkgrel=1/' PKGBUILD
