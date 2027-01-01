@@ -2,7 +2,7 @@
 
 pkgname=retrobrick-player-bin
 pkgver=0.04.85.26357
-pkgrel=1
+pkgrel=2
 _app=33f17d17bd1f25c6836416aa2353f534cb013424cd904142cad930bfeff56bff
 pkgdesc="Retrobrick game client, run in a sandbox"
 arch=('x86_64')
@@ -12,7 +12,6 @@ depends=(
   'bash'
   'bubblewrap'
   'curl'
-  'gamescope'
   'glib2'
   'glibc'
   'gtk3'
@@ -20,16 +19,21 @@ depends=(
   'libgcc'
   'libglvnd'
   'libstdc++'
+  'libpulse'
+  'openbox'
   'openssl-3'
   'passt'
   'pipewire'
   'pipewire-pulse'
   'sdl2'
+  'systemd'
   'webkit2gtk-4.1'
   'wireplumber'
   'xdg-utils'
+  'xorg-xwayland'
   'zlib'
 )
+makedepends=('libseccomp')
 checkdepends=('desktop-file-utils')
 provides=('retrobrick-player')
 conflicts=('retrobrick-player')
@@ -40,14 +44,18 @@ source=(
   'retrobrick-player.sh'
   'sandbox.sh'
   'sound.conf'
+  'openbox.xml'
+  'seccomp.c'
   'retrobrick-player.desktop'
 )
 noextract=("${pkgname}-${pkgver}.tar.gz")
 sha256sums=(
   "$_app"
-  '301683d1d2f795ced79d736f7401dbcf2fd8b16dbca99ecc628fba920a3859d6'
-  '9da82945dab16e489c63a47e35a40d6033776e5022f86b8185487bfbe52d7799'
+  '727ed0296bbb318218efd15c4c6cafe9969df2565712cd58c41ab70eb27dfe77'
+  '85e26e216426010024fcb3694410704e4f682a81d9566a5c71e1f7f5eec2cafb'
   '057c527a27419c10c30e6276ca7ce2158c6b863e2c70c61acb457bc650677f72'
+  '53190a9e4b5a835fc8d47f52b401687322632eab59d239b031b4e2b5eb244ba6'
+  'd2083693fd2abcd0fe5b01002706b95bf955d64c3a9b8dde874eb3e12cae17c3'
   '3183f53a6286ddb47ea7f20c709aa29a781cfc92b7158f14d4ac36e7c718dabd'
 )
 
@@ -59,6 +67,12 @@ prepare() {
   find player -type d -exec chmod 755 {} +
   find player -type f -exec chmod 644 {} +
   chmod 755 player/bin/UniversalClient
+}
+
+build() {
+  # shellcheck disable=SC2086
+  gcc $CPPFLAGS $CFLAGS -o seccomp seccomp.c $LDFLAGS -lseccomp
+  ./seccomp strict > seccomp.bpf
 }
 
 check() {
@@ -74,6 +88,6 @@ package() {
 
   install -Dm755 retrobrick-player.sh "${pkgdir}/usr/bin/retrobrick-player"
   install -Dm755 sandbox.sh "${pkgdir}/usr/lib/retrobrick-player/sandbox"
-  install -Dm644 sound.conf -t "${pkgdir}/usr/lib/retrobrick-player"
+  install -Dm644 sound.conf openbox.xml seccomp.bpf -t "${pkgdir}/usr/lib/retrobrick-player"
   install -Dm644 retrobrick-player.desktop -t "${pkgdir}/usr/share/applications"
 }
