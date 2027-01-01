@@ -4,17 +4,25 @@ shopt -s nullglob
 
 studio=/opt/roblox-studio
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
-prefix="${ROBLOX_STUDIO_PREFIX:-$data/roblox-studio}"
+prefix="$data/roblox-studio"
+
+notify() {
+  echo "roblox-studio: $1" >&2
+  notify-send --app-name "Roblox Studio" --icon roblox-studio "Roblox Studio" "$1" || true
+}
 
 die() {
-  echo "roblox-studio: $1" >&2
+  notify "$1"
   exit 1
 }
 
-wayland=0
-[[ -n ${WAYLAND_DISPLAY:-} ]] && wayland="${PROTON_ENABLE_WAYLAND:-1}"
-# Without these the embedded browser freezes Studio on Wayland.
-export WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="${WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:---in-process-gpu --use-angle=vulkan}"
+[[ -n ${WAYLAND_DISPLAY:-} ]] || die "Studio needs a Wayland session, and this is not one."
+font_order=$(xrdb -query 2> /dev/null | sed -n 's/^Xft.rgba:[[:space:]]*//p') || true
+# Native Wayland only: without DISPLAY, nothing can end up on XWayland.
+export PROTON_ENABLE_WAYLAND=1
+unset DISPLAY
+# Lets the embedded browser draw with the GPU from inside Studio's window.
+export WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--in-process-gpu --use-angle=vulkan"
 
 steams=()
 for dir in "$data/Steam" "$HOME/.steam/root" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
@@ -29,54 +37,22 @@ for dir in "${steams[@]}"; do
   done < <(sed -n 's/^[[:space:]]*"path"[[:space:]]*"\(.*\)"$/\1/p' "$dir/steamapps/libraryfolders.vdf")
 done
 
-# Folders that hold Protons, most preferred first.
-proton_dirs() {
-  printf '%s\n' "${steams[@]/%//compatibilitytools.d}" /usr/share/steam/compatibilitytools.d "${libraries[@]/%//common}"
-}
-
-# Studio freezes on the Wayland driver of other Protons, such as CachyOS's.
-has_wayland() {
-  [[ -r $1/version ]] && grep -q GE-Proton "$1/version" || return 1
-  local driver=("$1"/files/lib*/wine/x86_64-unix/winewayland.so)
-  ((${#driver[@]}))
-}
-
-is_bleeding_edge() {
-  [[ -r $1/version ]] && grep -q bleeding-edge "$1/version"
-}
-
-# Prints the newest Proton from the first folder that has one. On Wayland, one
-# with a working Wayland driver comes first; the others run through XWayland. Valve's
-# bleeding-edge builds come last, since their DXVK can crash Studio at startup.
+# Prints the newest GE-Proton. Valve's Proton cannot use Wayland, and Studio
+# freezes on Wayland with others, such as CachyOS's.
 find_proton() {
-  local dir proton built best newest pass
-  local passes=(stable any)
-  [[ $wayland == 1 ]] && passes=(wayland stable any)
-
-  for pass in "${passes[@]}"; do
-    while IFS= read -r dir; do
-      best='' newest=-1
-      for proton in "$dir"/*/; do
-        proton=${proton%/}
-        [[ -x $proton/proton && -f $proton/toolmanifest.vdf ]] || continue
-        case $pass in
-          wayland) has_wayland "$proton" || continue ;;
-          stable) ! is_bleeding_edge "$proton" || continue ;;
-        esac
-        built=0
-        [[ -r $proton/version ]] && read -r built _ < "$proton/version"
-        [[ $built =~ ^[0-9]+$ ]] || built=0
-        if ((built > newest)); then
-          best=$proton newest=$built
-        fi
-      done
-      if [[ -n $best ]]; then
-        echo "$best"
-        return
+  local dir proton built name best='' newest=-1
+  for dir in /usr/share/steam "${steams[@]}"; do
+    for proton in "$dir"/compatibilitytools.d/*/; do
+      proton=${proton%/}
+      [[ -x $proton/proton && -r $proton/version ]] || continue
+      read -r built name < "$proton/version" || true
+      [[ $name == GE-Proton* && $built =~ ^[0-9]+$ ]] || continue
+      if ((built > newest)); then
+        best=$proton newest=$built
       fi
-    done < <(proton_dirs)
+    done
   done
-  return 1
+  [[ -n $best ]] && echo "$best"
 }
 
 # Prints the entry point of the Steam Linux Runtime that a Proton asks for.
@@ -95,12 +71,8 @@ find_runtime() {
   return 1
 }
 
-proton="${PROTONPATH:-$(find_proton)}" || die "no Proton found; install one from Steam (Library > Tools)"
-[[ -x $proton/proton ]] || die "no Proton in $proton"
-runtime=$(find_runtime "$proton") || die "the Steam Linux Runtime that ${proton##*/} needs is missing; install it from Steam"
-if [[ $wayland == 1 ]] && has_wayland "$proton"; then
-  export PROTON_ENABLE_WAYLAND=1
-fi
+proton=$(find_proton) || die "GE-Proton is missing. Install proton-ge-custom-bin."
+runtime=$(find_runtime "$proton") || die "The Steam Linux Runtime that ${proton##*/} needs is missing. Start Steam once, or install it from Library > Tools."
 echo "Using $proton"
 
 # "run" lets sign-in links start a second instance without waiting for the first.
@@ -114,11 +86,6 @@ export STEAM_COMPAT_APP_ID=0
 # Proton names its windows steam_app_$SteamAppId, which the desktop entry matches.
 export SteamAppId=roblox-studio SteamGameId=roblox-studio
 mkdir -p "$prefix"
-
-notify() {
-  echo "$1"
-  notify-send --app-name "Roblox Studio" --icon roblox-studio "Roblox Studio" "$1" || true
-}
 
 has_webview() {
   local exe=("$prefix/pfx/drive_c/Program Files (x86)/Microsoft/EdgeWebView/Application"/*/msedgewebview2.exe)
@@ -151,7 +118,7 @@ desktop_settings() {
     '[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize]' \
     "\"AppsUseLightTheme\"=dword:0000000$light" "\"SystemUsesLightTheme\"=dword:0000000$light" ''
 
-  case $(xrdb -query 2> /dev/null | sed -n 's/^Xft.rgba:[[:space:]]*//p') in
+  case $font_order in
     rgb) ;;
     bgr) order=0 ;;
     *) return 0 ;;
@@ -169,8 +136,15 @@ fi
 
 args=()
 for arg in "$@"; do
+  # file managers pass files as links
+  if [[ $arg == file://* ]]; then
+    arg=${arg#file://}
+    printf -v arg '%b' "${arg//%/\\x}"
+  fi
   if [[ -e $arg ]]; then
     arg=$(realpath -- "$arg")
+    # Steam's runtime only sees the home folder otherwise
+    export STEAM_COMPAT_MOUNTS="${arg%/*}"
     arg="Z:${arg//\//\\}"
   fi
   args+=("$arg")
