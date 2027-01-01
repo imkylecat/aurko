@@ -11,9 +11,8 @@ die() {
   exit 1
 }
 
-if [[ -n ${WAYLAND_DISPLAY:-} ]]; then
-  export PROTON_ENABLE_WAYLAND="${PROTON_ENABLE_WAYLAND:-1}"
-fi
+wayland=0
+[[ -n ${WAYLAND_DISPLAY:-} ]] && wayland="${PROTON_ENABLE_WAYLAND:-1}"
 # Without these the embedded browser freezes Studio on Wayland.
 export WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="${WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:---in-process-gpu --use-angle=vulkan}"
 
@@ -35,7 +34,9 @@ proton_dirs() {
   printf '%s\n' "${steams[@]/%//compatibilitytools.d}" /usr/share/steam/compatibilitytools.d "${libraries[@]/%//common}"
 }
 
+# Studio freezes on the Wayland driver of other Protons, such as CachyOS's.
 has_wayland() {
+  [[ -r $1/version ]] && grep -q GE-Proton "$1/version" || return 1
   local driver=("$1"/files/lib*/wine/x86_64-unix/winewayland.so)
   ((${#driver[@]}))
 }
@@ -45,12 +46,12 @@ is_bleeding_edge() {
 }
 
 # Prints the newest Proton from the first folder that has one. On Wayland, one
-# with the Wayland driver comes first; the others run through XWayland. Valve's
+# with a working Wayland driver comes first; the others run through XWayland. Valve's
 # bleeding-edge builds come last, since their DXVK can crash Studio at startup.
 find_proton() {
   local dir proton built best newest pass
   local passes=(stable any)
-  [[ ${PROTON_ENABLE_WAYLAND:-0} == 1 ]] && passes=(wayland stable any)
+  [[ $wayland == 1 ]] && passes=(wayland stable any)
 
   for pass in "${passes[@]}"; do
     while IFS= read -r dir; do
@@ -97,6 +98,9 @@ find_runtime() {
 proton="${PROTONPATH:-$(find_proton)}" || die "no Proton found; install one from Steam (Library > Tools)"
 [[ -x $proton/proton ]] || die "no Proton in $proton"
 runtime=$(find_runtime "$proton") || die "the Steam Linux Runtime that ${proton##*/} needs is missing; install it from Steam"
+if [[ $wayland == 1 ]] && has_wayland "$proton"; then
+  export PROTON_ENABLE_WAYLAND=1
+fi
 echo "Using $proton"
 
 # "run" lets sign-in links start a second instance without waiting for the first.

@@ -2,7 +2,7 @@
 
 pkgname=roblox-studio-bin
 pkgver=0.751.0.7511608
-pkgrel=5
+pkgrel=6
 _guid=version-0f7d2691d8c34f57
 pkgdesc="The all-in-one IDE for Roblox creation"
 arch=('x86_64')
@@ -112,7 +112,7 @@ sha256sums=(
   '67f6cc758282fbd9870886a6dcd5cdfaac23f0897ffb7c8dece8aa2c65dcf725'
   '2f1241543ec11290a56fc04b8f9bc7277cad63cde273eac58fbcd6c6f7689fe3'
   '72558fa5276689911cc24c7095214db9699c5e1f2b90085005d1bc0abba7344a'
-  '2bc8f7addf8456aef2d7c46776edae3e00ac7a3be854eb6a608afcf07aa573c2'
+  '4e61ade0182a8b0910226d532e1e72e80d2b6a0fd035ce25619ae46cb5d6475a'
   '45053501670b1acf5cf86a3ba7b69b1a8adf1d75a2970ced2f95327fff87b2c5'
   'd03b4cdbe62d6da8ebd5a60a1a14d8bb7c68458b215a2c33b7064685e2ed068b'
 )
