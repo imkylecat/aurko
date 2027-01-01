@@ -1,6 +1,6 @@
 pkgname=grok-build-cli-alpha-bin
 pkgver=2.0.33
-pkgrel=2
+pkgrel=3
 pkgdesc="Grok Build CLI, SpaceXAI's terminal coding agent (alpha channel)"
 arch=('x86_64' 'aarch64')
 url="https://grok.com/product/build"
@@ -14,7 +14,7 @@ source=("requirements.toml")
 source_x86_64=("agent-host-${pkgver}-linux-x86_64.zst::https://x.ai/cli/unified-alpha/agent-host-${pkgver}-linux-x86_64.zst")
 source_aarch64=("agent-host-${pkgver}-linux-aarch64.zst::https://x.ai/cli/unified-alpha/agent-host-${pkgver}-linux-aarch64.zst")
 
-sha256sums=('0b8a381694e30430dfca74dd6dd2e5b65412d2c82efe4694bf3a754a8a2c6f27')
+sha256sums=('ecbd1eaa96a62bebc771b64f420d31909c7cdc93131e8aade3ec96374a651ac0')
 sha256sums_x86_64=('5fafae9c5ff85c37deb12e4addfc04a24cef7c042cee8a0acbaa8f57d312b8b1')
 sha256sums_aarch64=('9c825021670829354b562cf6fe6bc2a3cd41003aaa54ac6b4ccbaeccda2cf0f6')
 

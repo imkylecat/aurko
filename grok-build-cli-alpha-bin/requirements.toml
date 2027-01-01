@@ -1,2 +1,5 @@
 [cli]
 auto_update = false
+
+[features]
+telemetry = false
