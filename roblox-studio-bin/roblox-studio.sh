@@ -138,6 +138,31 @@ if ! has_webview; then
   exec {lock}>&-
 fi
 
+# Studio follows the Windows theme and font smoothing, so pass on the desktop's.
+desktop_settings() {
+  local light=1 order=1
+  [[ $(busctl --user call org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop \
+    org.freedesktop.portal.Settings ReadOne ss org.freedesktop.appearance color-scheme 2> /dev/null) == *"u 1" ]] && light=0
+  printf '%s\r\n' 'Windows Registry Editor Version 5.00' '' \
+    '[HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize]' \
+    "\"AppsUseLightTheme\"=dword:0000000$light" "\"SystemUsesLightTheme\"=dword:0000000$light" ''
+
+  case $(xrdb -query 2> /dev/null | sed -n 's/^Xft.rgba:[[:space:]]*//p') in
+    rgb) ;;
+    bgr) order=0 ;;
+    *) return 0 ;;
+  esac
+  printf '%s\r\n' '[HKEY_CURRENT_USER\Control Panel\Desktop]' \
+    '"FontSmoothing"="2"' '"FontSmoothingType"=dword:00000002' '"FontSmoothingGamma"=dword:00000578' \
+    "\"FontSmoothingOrientation\"=dword:0000000$order" ''
+}
+
+settings=$(desktop_settings)
+if [[ $settings != "$(cat "$prefix/desktop.reg" 2> /dev/null)" ]]; then
+  printf '%s\n' "$settings" > "$prefix/desktop.reg"
+  "${run[@]}" regedit.exe /S "Z:${prefix//\//\\}\\desktop.reg" || rm -f "$prefix/desktop.reg"
+fi
+
 args=()
 for arg in "$@"; do
   if [[ -e $arg ]]; then
