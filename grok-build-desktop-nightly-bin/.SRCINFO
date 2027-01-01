@@ -1,7 +1,7 @@
 pkgbase = grok-build-desktop-nightly-bin
 	pkgdesc = Grok Build desktop app, formerly Cursor (nightly channel)
 	pkgver = 3.37.16
-	pkgrel = 1
+	pkgrel = 2
 	url = https://www.cursor.com
 	arch = x86_64
 	arch = aarch64

@@ -1,6 +1,6 @@
 pkgname=grok-build-desktop-nightly-bin
 pkgver=3.37.16
-pkgrel=1
+pkgrel=2
 _commit=b7b4243f6016b72ab537fdd4a5a646f1efb5997d
 pkgdesc="Grok Build desktop app, formerly Cursor (nightly channel)"
 arch=('x86_64' 'aarch64')
@@ -50,6 +50,32 @@ source_aarch64=("https://downloads.cursor.com/production/${_commit}/linux/arm64/
 sha256sums_x86_64=('0ef2b85de75b187dda7a7a72ba3138d0b09cd5b8b27378981b527398a55ed433')
 sha256sums_aarch64=('ecd595cec64d91b3e93ca93b7539ce33cc39d5fb02d1e463d8dceaadaf09ade5')
 
+_default_to_nightly() {
+  local app="${pkgdir}/usr/share/cursor/resources/app"
+  local old='type:"string",default:"stable",scope:1'
+  local new='type:"string",default:"dev",scope:1'
+  local files=(
+    main.js
+    vs/code/electron-utility/sharedProcess/sharedProcessMain.js
+    vs/workbench/workbench.desktop.main.js
+    vs/workbench/workbench.glass.main.js
+  )
+  local file sum
+
+  for file in "${files[@]}"; do
+    if [[ $(grep -oF "$old" "$app/out/$file" | wc -l) != 1 ]]; then
+      warning "update track default not found in $file, leaving it on stable"
+      return 0
+    fi
+  done
+
+  for file in "${files[@]}"; do
+    sed -i "s/$old/$new/" "$app/out/$file"
+    sum=$(openssl dgst -sha256 -binary "$app/out/$file" | base64 | tr -d '=')
+    sed -i "s|\(\"$file\": *\"\)[^\"]*\"|\1$sum\"|" "$app/product.json"
+  done
+}
+
 package() {
   bsdtar -xf data.tar.xz -C "${pkgdir}"
 
@@ -59,6 +85,8 @@ package() {
 
   ln -s ../share/cursor/bin/cursor "${pkgdir}/usr/bin/cursor"
   chmod 4755 "${pkgdir}/usr/share/cursor/chrome-sandbox"
+
+  _default_to_nightly
 
   install -Dm644 "${pkgdir}/usr/share/cursor/resources/app/LICENSE.txt" \
     "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
