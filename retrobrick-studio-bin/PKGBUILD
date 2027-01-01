@@ -2,7 +2,7 @@
 
 pkgname=retrobrick-studio-bin
 pkgver=0.17.95.26364
-pkgrel=2
+pkgrel=3
 _app=74208d085ae16b8bd1413043028c8c587adde1726469166ed7bce95b6b5eddc2
 _content=8b76429ef696d211e7c93319a2c3d14dcffd1ee25b7112ec9c676629f21546e2
 _platform=854b4364243fdd520319bdc7dd66672b939b818c72ab35e066b902b88f355c47
@@ -15,6 +15,7 @@ depends=(
   'bubblewrap'
   'hicolor-icon-theme'
   'iproute2'
+  'libnotify'
   'libpulse'
   'openbox'
   'passt'
@@ -23,6 +24,7 @@ depends=(
   'python'
   'steam'
   'systemd'
+  'util-linux'
   'wireplumber'
   'xorg-xwayland'
 )
@@ -49,11 +51,11 @@ sha256sums=(
   "$_app"
   "$_content"
   "$_platform"
-  'c8995b1b09bb1a4134ccfadb600fa94f0c90c4f3c28f3d90d8da73c6a2211243'
-  '85e26e216426010024fcb3694410704e4f682a81d9566a5c71e1f7f5eec2cafb'
+  'd08ce16e817fd77915dec57d633634b63885a0eafefe912056600534ca2ad478'
+  '71927ad04a3de2636581f2b4671df6b058afdba256c7fbca152a085daa224976'
   '057c527a27419c10c30e6276ca7ce2158c6b863e2c70c61acb457bc650677f72'
   '177ca67f9df4fcd75a86f4c0469f288f832939b4ee306543fc2d0ad4f0443005'
-  'd2083693fd2abcd0fe5b01002706b95bf955d64c3a9b8dde874eb3e12cae17c3'
+  'c7acfc20bbfea1c19bf050cc0a4112366a017cf1f37abcbcf893939dbd8c2d99'
   'a9d5963ecc6d08ad55e6175186c784783b5b02b892b83673277ba83047f352da'
 )
 

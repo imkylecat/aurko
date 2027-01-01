@@ -113,9 +113,13 @@ if [[ -n $runtime ]]; then
   run=(/opt/runtime/run -- "${run[@]}")
   options+=(--overlay-src "$runtime" --tmp-overlay /opt/runtime)
 fi
+# The runtime's own scripts use these.
+for program in env readlink true; do
+  options+=(--ro-bind "/usr/bin/$program" "/usr/bin/$program")
+done
 # Proton needs these Steam libraries; the rest of Steam, and its login, stay hidden.
 for dir in linux64:sdk64 linux32:sdk32 legacycompat:legacycompat; do
-  options+=(--ro-bind-try "${steams[0]:-}/${dir%:*}" "/home/sandbox/.steam/${dir#*:}")
+  options+=(--ro-bind-try "${steams[0]:-}/${dir%:*}" "/home/player/.steam/${dir#*:}")
 done
 mkdir -p "$data/retrobrick-studio"/{.runtime,.steam,prefix}
 
@@ -125,11 +129,11 @@ exec 2> >(grep --line-buffered -v "^pressure-vessel-wrap.* W: " >&2)
 exec /usr/lib/retrobrick-studio/sandbox retrobrick-studio \
   --ro-bind /opt/retrobrick-studio /opt/retrobrick-studio \
   "${options[@]}" \
-  --setenv STEAM_COMPAT_DATA_PATH /home/sandbox/prefix \
+  --setenv STEAM_COMPAT_DATA_PATH /home/player/prefix \
   --setenv STEAM_COMPAT_INSTALL_PATH /opt/retrobrick-studio \
-  --setenv STEAM_COMPAT_CLIENT_INSTALL_PATH /home/sandbox/.steam \
+  --setenv STEAM_COMPAT_CLIENT_INSTALL_PATH /home/player/.steam \
   --setenv STEAM_COMPAT_TOOL_PATHS /opt/proton:/opt/runtime \
-  --setenv PRESSURE_VESSEL_VARIABLE_DIR /home/sandbox/.runtime \
+  --setenv PRESSURE_VESSEL_VARIABLE_DIR /home/player/.runtime \
   --setenv STEAM_COMPAT_APP_ID 0 \
   --setenv SteamAppId retrobrick-studio --setenv SteamGameId retrobrick-studio \
   --setenv WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS "--in-process-gpu --use-angle=vulkan" \

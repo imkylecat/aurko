@@ -3,7 +3,8 @@ _cleanup='
   set -o pipefail
   data="$1/.local/share/retrobrick-studio"
   saved="$1/retrobrick-studio-files"
-  [ -f "$data/.sandbox" ] && [ ! -L "$data" ] || exit 0
+  [ -f "$data/.machine-id" ] || [ -f "$data/.sandbox" ] || exit 0
+  [ ! -L "$data" ] || exit 0
 
   # Studio can only save into its own folder, so keep places and models.
   cd "$data" &&
