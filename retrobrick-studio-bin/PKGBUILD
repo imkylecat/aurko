@@ -1,0 +1,97 @@
+# Maintainer: imkylecat <112365626+imkylecat@users.noreply.github.com>
+
+pkgname=retrobrick-studio-bin
+pkgver=0.17.95.26364
+pkgrel=1
+_app=74208d085ae16b8bd1413043028c8c587adde1726469166ed7bce95b6b5eddc2
+_content=8b76429ef696d211e7c93319a2c3d14dcffd1ee25b7112ec9c676629f21546e2
+_platform=854b4364243fdd520319bdc7dd66672b939b818c72ab35e066b902b88f355c47
+pkgdesc="Retrobrick game editor, run through Proton in a sandbox"
+arch=('x86_64')
+url="https://www.retrobrick.net"
+license=('LicenseRef-Retrobrick')
+depends=(
+  'bash'
+  'bubblewrap'
+  'gamescope'
+  'hicolor-icon-theme'
+  'iproute2'
+  'passt'
+  'pipewire'
+  'pipewire-pulse'
+  'python'
+  'steam'
+  'wireplumber'
+)
+makedepends=('icoutils' 'imagemagick')
+checkdepends=('desktop-file-utils')
+provides=('retrobrick-studio')
+conflicts=('retrobrick-studio')
+options=('!strip' '!debug')
+install=retrobrick-studio.install
+_cdn=https://cdn.retrobrick.net/setup/packages
+source=(
+  "${pkgname}-app-${pkgver}.zip::${_cdn}/${_app}.zip"
+  "${pkgname}-content-${pkgver}.zip::${_cdn}/${_content}.zip"
+  "${pkgname}-platform-${pkgver}.zip::${_cdn}/${_platform}.zip"
+  'retrobrick-studio.sh'
+  'sandbox.sh'
+  'sound.conf'
+  'retrobrick-studio.desktop'
+)
+noextract=("${pkgname}"-{app,content,platform}"-${pkgver}.zip")
+sha256sums=(
+  "$_app"
+  "$_content"
+  "$_platform"
+  '4c353ac46183ff59ae624c0e33547fceaccd25c6bafa0d697bcdb71c058f2778'
+  '9da82945dab16e489c63a47e35a40d6033776e5022f86b8185487bfbe52d7799'
+  '057c527a27419c10c30e6276ca7ce2158c6b863e2c70c61acb457bc650677f72'
+  'a9d5963ecc6d08ad55e6175186c784783b5b02b892b83673277ba83047f352da'
+)
+
+prepare() {
+  local part
+  install -d studio icons
+  for part in app content platform; do
+    bsdtar -xf "${pkgname}-${part}-${pkgver}.zip" -C studio
+  done
+
+  # the archives leave this file out, so use the same settings as the player
+  printf '%s\r\n' \
+    '<?xml version="1.0" encoding="UTF-8"?>' \
+    '<Settings>' \
+    '  <BaseUrl>https://www.retrobrick.net/</BaseUrl>' \
+    '  <ContentFolder>content</ContentFolder>' \
+    '</Settings>' > studio/AppSettings.xml
+
+  find studio -type d -exec chmod 755 {} +
+  find studio -type f -exec chmod 644 {} +
+
+  wrestool -x -t14 studio/RetrobrickStudioBeta.exe -o icons/studio.ico
+  magick icons/studio.ico -set filename:size '%wx%h' 'icons/%[filename:size].png'
+}
+
+check() {
+  bash -n retrobrick-studio.sh
+  bash -n sandbox.sh
+  desktop-file-validate retrobrick-studio.desktop
+}
+
+package() {
+  install -d "${pkgdir}/opt/retrobrick-studio" "${pkgdir}/usr/share/licenses/${pkgname}"
+  bsdtar -cf - -C studio --exclude './licenses' --exclude './copyrights.txt' . |
+    bsdtar -xf - -C "${pkgdir}/opt/retrobrick-studio"
+  cp -r --preserve=mode studio/licenses/* studio/copyrights.txt "${pkgdir}/usr/share/licenses/${pkgname}"
+
+  install -Dm755 retrobrick-studio.sh "${pkgdir}/usr/bin/retrobrick-studio"
+  install -Dm755 sandbox.sh "${pkgdir}/usr/lib/retrobrick-studio/sandbox"
+  install -Dm644 sound.conf -t "${pkgdir}/usr/lib/retrobrick-studio"
+  install -Dm644 retrobrick-studio.desktop -t "${pkgdir}/usr/share/applications"
+
+  local size
+  for size in 16 24 32 48 64 96 128 256; do
+    install -Dm644 "icons/${size}x${size}.png" \
+      "${pkgdir}/usr/share/icons/hicolor/${size}x${size}/apps/retrobrick-studio.png"
+  done
+}

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Retrobrick Studio
+Comment=Create Retrobrick games in a sandbox
+Exec=retrobrick-studio %u
+Icon=retrobrick-studio
+Terminal=false
+Categories=Development;
+MimeType=x-scheme-handler/retrobrick-studio;

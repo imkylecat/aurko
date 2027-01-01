@@ -1,0 +1,27 @@
+# Runs as the user, so it can only touch what that user owns.
+_cleanup='
+  set -o pipefail
+  data="$1/.local/share/retrobrick-studio"
+  saved="$1/retrobrick-studio-files"
+  [ -f "$data/.sandbox" ] && [ ! -L "$data" ] || exit 0
+
+  # Studio can only save into its own folder, so keep places and models.
+  cd "$data" &&
+    find . \( -name AppData -o -path ./.runtime -o -path ./.steam \) -prune -o -type f \
+      \( -iname "*.rbxl" -o -iname "*.rbxlx" -o -iname "*.rbxm" -o -iname "*.rbxmx" \) -print0 |
+    while IFS= read -r -d "" file; do
+      mkdir -p "$saved/${file%/*}" && cp -p --backup=numbered "$file" "$saved/$file" || exit 1
+    done || { echo "Could not save your files, so $data was kept"; exit 0; }
+  cd /
+
+  rm -rf --one-file-system -- "$data" && echo "Removed $data"
+  [ ! -d "$saved" ] || echo "Your saved places and models are in $saved"
+'
+
+post_remove() {
+  local user uid home
+  while IFS=: read -r user _ uid _ _ home _; do
+    ((uid >= 1000 && uid < 60000)) && [[ -d $home/.local/share/retrobrick-studio ]] || continue
+    runuser -u "$user" -- bash -c "$_cleanup" bash "$home" < /dev/null
+  done < <(getent passwd)
+}
