@@ -111,10 +111,31 @@ export STEAM_COMPAT_APP_ID=0
 export SteamAppId=roblox-studio SteamGameId=roblox-studio
 mkdir -p "$prefix"
 
-if [[ ! -d "$prefix/pfx/drive_c/Program Files (x86)/Microsoft/EdgeWebView/Application" ]]; then
-  echo "Installing WebView2, which Studio needs to sign in..."
-  "${run[@]}" "$studio/WebView2RuntimeInstaller/MicrosoftEdgeWebview2Setup.exe" /silent /install ||
-    echo "WebView2 failed to install; Studio can still sign in through the browser" >&2
+notify() {
+  echo "$1"
+  notify-send --app-name "Roblox Studio" --icon roblox-studio "Roblox Studio" "$1" || true
+}
+
+has_webview() {
+  local exe=("$prefix/pfx/drive_c/Program Files (x86)/Microsoft/EdgeWebView/Application"/*/msedgewebview2.exe)
+  ((${#exe[@]}))
+}
+
+# The first launch installs WebView2, which Studio needs to sign in.
+if ! has_webview; then
+  exec {lock}> "$prefix/setup.lock"
+  if ! flock --nonblock "$lock"; then
+    notify "Still setting up. Studio opens by itself when that is done."
+    (($#)) || exit 0
+    flock "$lock"
+  fi
+  if ! has_webview; then
+    notify "Setting up for the first launch. This can take a few minutes, and Studio then opens by itself."
+    # Proton keeps running in the background, so it must not hold on to the lock.
+    "${run[@]}" "$studio/WebView2RuntimeInstaller/MicrosoftEdgeWebview2Setup.exe" /silent /install {lock}>&- || true
+    has_webview || notify "Setup did not finish. Sign in through the browser, or close Studio and try again."
+  fi
+  exec {lock}>&-
 fi
 
 args=()
