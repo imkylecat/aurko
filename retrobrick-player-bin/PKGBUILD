@@ -1,0 +1,79 @@
+# Maintainer: imkylecat <112365626+imkylecat@users.noreply.github.com>
+
+pkgname=retrobrick-player-bin
+pkgver=0.04.85.26357
+pkgrel=1
+_app=33f17d17bd1f25c6836416aa2353f534cb013424cd904142cad930bfeff56bff
+pkgdesc="Retrobrick game client, run in a sandbox"
+arch=('x86_64')
+url="https://www.retrobrick.net"
+license=('LicenseRef-Retrobrick')
+depends=(
+  'bash'
+  'bubblewrap'
+  'curl'
+  'gamescope'
+  'glib2'
+  'glibc'
+  'gtk3'
+  'iproute2'
+  'libgcc'
+  'libglvnd'
+  'libstdc++'
+  'openssl-3'
+  'passt'
+  'pipewire'
+  'pipewire-pulse'
+  'sdl2'
+  'webkit2gtk-4.1'
+  'wireplumber'
+  'xdg-utils'
+  'zlib'
+)
+checkdepends=('desktop-file-utils')
+provides=('retrobrick-player')
+conflicts=('retrobrick-player')
+options=('!strip' '!debug')
+install=retrobrick-player.install
+source=(
+  "${pkgname}-${pkgver}.tar.gz::https://cdn.retrobrick.net/setup/packages/${_app}.tar.gz"
+  'retrobrick-player.sh'
+  'sandbox.sh'
+  'sound.conf'
+  'retrobrick-player.desktop'
+)
+noextract=("${pkgname}-${pkgver}.tar.gz")
+sha256sums=(
+  "$_app"
+  '301683d1d2f795ced79d736f7401dbcf2fd8b16dbca99ecc628fba920a3859d6'
+  '9da82945dab16e489c63a47e35a40d6033776e5022f86b8185487bfbe52d7799'
+  '057c527a27419c10c30e6276ca7ce2158c6b863e2c70c61acb457bc650677f72'
+  '3183f53a6286ddb47ea7f20c709aa29a781cfc92b7158f14d4ac36e7c718dabd'
+)
+
+prepare() {
+  install -d player
+  bsdtar -xf "${pkgname}-${pkgver}.tar.gz" -C player
+
+  # the archive marks every file as writable and executable
+  find player -type d -exec chmod 755 {} +
+  find player -type f -exec chmod 644 {} +
+  chmod 755 player/bin/UniversalClient
+}
+
+check() {
+  bash -n retrobrick-player.sh
+  bash -n sandbox.sh
+  desktop-file-validate retrobrick-player.desktop
+}
+
+package() {
+  install -d "${pkgdir}/opt/retrobrick-player" "${pkgdir}/usr/share/licenses/${pkgname}"
+  cp -r --preserve=mode,links player/{bin,content,lib,PlatformContent,shaders} "${pkgdir}/opt/retrobrick-player"
+  cp -r --preserve=mode player/licenses/* "${pkgdir}/usr/share/licenses/${pkgname}"
+
+  install -Dm755 retrobrick-player.sh "${pkgdir}/usr/bin/retrobrick-player"
+  install -Dm755 sandbox.sh "${pkgdir}/usr/lib/retrobrick-player/sandbox"
+  install -Dm644 sound.conf -t "${pkgdir}/usr/lib/retrobrick-player"
+  install -Dm644 retrobrick-player.desktop -t "${pkgdir}/usr/share/applications"
+}

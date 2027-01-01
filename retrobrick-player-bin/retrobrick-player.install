@@ -1,0 +1,15 @@
+# Runs as the user, so it can only touch what that user owns.
+_cleanup='
+  data="$1/.local/share/retrobrick-player"
+  [ -f "$data/.sandbox" ] && [ ! -L "$data" ] || exit 0
+
+  rm -rf --one-file-system -- "$data" && echo "Removed $data"
+'
+
+post_remove() {
+  local user uid home
+  while IFS=: read -r user _ uid _ _ home _; do
+    ((uid >= 1000 && uid < 60000)) && [[ -d $home/.local/share/retrobrick-player ]] || continue
+    runuser -u "$user" -- bash -c "$_cleanup" bash "$home" < /dev/null
+  done < <(getent passwd)
+}
