@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-roblox-place">
+    <comment>Roblox place</comment>
+    <icon name="roblox-studio"/>
+    <glob pattern="*.rbxl"/>
+    <glob pattern="*.rbxlx"/>
+  </mime-type>
+  <mime-type type="application/x-roblox-model">
+    <comment>Roblox model</comment>
+    <icon name="roblox-studio"/>
+    <glob pattern="*.rbxm"/>
+    <glob pattern="*.rbxmx"/>
+  </mime-type>
+</mime-info>

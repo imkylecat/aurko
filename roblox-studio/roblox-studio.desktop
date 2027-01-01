@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Roblox Studio
+Comment=Create Roblox experiences
+Exec=roblox-studio %u
+Icon=roblox-studio
+Terminal=false
+Categories=Development;
+MimeType=application/x-roblox-place;application/x-roblox-model;x-scheme-handler/roblox-studio;x-scheme-handler/roblox-studio-auth;
+StartupWMClass=steam_app_roblox-studio

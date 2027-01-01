@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shopt -s nullglob
+
+studio=/opt/roblox-studio
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+prefix="${ROBLOX_STUDIO_PREFIX:-$data/roblox-studio}"
+
+die() {
+  echo "roblox-studio: $1" >&2
+  exit 1
+}
+
+if [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+  export PROTON_ENABLE_WAYLAND="${PROTON_ENABLE_WAYLAND:-1}"
+fi
+# Without these the embedded browser freezes Studio on Wayland.
+export WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="${WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:---in-process-gpu --use-angle=vulkan}"
+
+steams=()
+for dir in "$data/Steam" "$HOME/.steam/root" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
+  [[ -d $dir ]] && steams+=("$dir")
+done
+
+libraries=()
+for dir in "${steams[@]}"; do
+  [[ -r $dir/steamapps/libraryfolders.vdf ]] || continue
+  while IFS= read -r library; do
+    libraries+=("$library/steamapps")
+  done < <(sed -n 's/^[[:space:]]*"path"[[:space:]]*"\(.*\)"$/\1/p' "$dir/steamapps/libraryfolders.vdf")
+done
+
+# Folders that hold Protons, most preferred first.
+proton_dirs() {
+  printf '%s\n' "${steams[@]/%//compatibilitytools.d}" /usr/share/steam/compatibilitytools.d "${libraries[@]/%//common}"
+}
+
+has_wayland() {
+  local driver=("$1"/files/lib*/wine/x86_64-unix/winewayland.so)
+  ((${#driver[@]}))
+}
+
+is_bleeding_edge() {
+  [[ -r $1/version ]] && grep -q bleeding-edge "$1/version"
+}
+
+# Prints the newest Proton from the first folder that has one. On Wayland, one
+# with the Wayland driver comes first; the others run through XWayland. Valve's
+# bleeding-edge builds come last, since their DXVK can crash Studio at startup.
+find_proton() {
+  local dir proton built best newest pass
+  local passes=(stable any)
+  [[ ${PROTON_ENABLE_WAYLAND:-0} == 1 ]] && passes=(wayland stable any)
+
+  for pass in "${passes[@]}"; do
+    while IFS= read -r dir; do
+      best='' newest=-1
+      for proton in "$dir"/*/; do
+        proton=${proton%/}
+        [[ -x $proton/proton && -f $proton/toolmanifest.vdf ]] || continue
+        case $pass in
+          wayland) has_wayland "$proton" || continue ;;
+          stable) ! is_bleeding_edge "$proton" || continue ;;
+        esac
+        built=0
+        [[ -r $proton/version ]] && read -r built _ < "$proton/version"
+        [[ $built =~ ^[0-9]+$ ]] || built=0
+        if ((built > newest)); then
+          best=$proton newest=$built
+        fi
+      done
+      if [[ -n $best ]]; then
+        echo "$best"
+        return
+      fi
+    done < <(proton_dirs)
+  done
+  return 1
+}
+
+# Prints the entry point of the Steam Linux Runtime that a Proton asks for.
+find_runtime() {
+  local appid library name
+  appid=$(sed -n 's/.*"require_tool_appid"[[:space:]]*"\([0-9]*\)".*/\1/p' "$1/toolmanifest.vdf")
+  [[ -n $appid ]] || return 0
+  for library in "${libraries[@]}"; do
+    [[ -r $library/appmanifest_$appid.acf ]] || continue
+    name=$(sed -n 's/^[[:space:]]*"installdir"[[:space:]]*"\(.*\)"$/\1/p' "$library/appmanifest_$appid.acf")
+    if [[ -x $library/common/$name/_v2-entry-point ]]; then
+      echo "$library/common/$name/_v2-entry-point"
+      return
+    fi
+  done
+  return 1
+}
+
+proton="${PROTONPATH:-$(find_proton)}" || die "no Proton found; install one from Steam (Library > Tools)"
+[[ -x $proton/proton ]] || die "no Proton in $proton"
+runtime=$(find_runtime "$proton") || die "the Steam Linux Runtime that ${proton##*/} needs is missing; install it from Steam"
+echo "Using $proton"
+
+# "run" lets sign-in links start a second instance without waiting for the first.
+run=("$proton/proton" run)
+[[ -n $runtime ]] && run=("$runtime" --verb=run -- "${run[@]}")
+
+export STEAM_COMPAT_DATA_PATH="$prefix"
+export STEAM_COMPAT_INSTALL_PATH="$studio"
+export STEAM_COMPAT_CLIENT_INSTALL_PATH="${steams[0]:-}"
+export STEAM_COMPAT_APP_ID=0
+# Proton names its windows steam_app_$SteamAppId, which the desktop entry matches.
+export SteamAppId=roblox-studio SteamGameId=roblox-studio
+mkdir -p "$prefix"
+
+if [[ ! -d "$prefix/pfx/drive_c/Program Files (x86)/Microsoft/EdgeWebView/Application" ]]; then
+  echo "Installing WebView2, which Studio needs to sign in..."
+  "${run[@]}" "$studio/WebView2RuntimeInstaller/MicrosoftEdgeWebview2Setup.exe" /silent /install ||
+    echo "WebView2 failed to install; Studio can still sign in through the browser" >&2
+fi
+
+args=()
+for arg in "$@"; do
+  if [[ -e $arg ]]; then
+    arg=$(realpath -- "$arg")
+    arg="Z:${arg//\//\\}"
+  fi
+  args+=("$arg")
+done
+
+exec "${run[@]}" "$studio/RobloxStudioBeta.exe" "${args[@]}"

@@ -1,0 +1,138 @@
+pkgname=roblox-studio
+pkgver=0.751.0.7511608
+pkgrel=1
+_guid=version-0f7d2691d8c34f57
+pkgdesc="Roblox Studio, run through Proton"
+arch=('x86_64')
+url="https://create.roblox.com"
+license=('LicenseRef-Roblox')
+depends=('bash' 'hicolor-icon-theme' 'python' 'steam')
+makedepends=('icoutils')
+conflicts=('cider-studio' 'cider-studio-bin')
+options=('!strip' '!debug')
+install=roblox-studio.install
+
+# archive:directory, as mapped in RobloxStudioInstaller.exe
+_packages=(
+  'ApplicationConfig:ApplicationConfig'
+  'BuiltInPlugins:BuiltInPlugins'
+  'BuiltInStandalonePlugins:BuiltInStandalonePlugins'
+  'content-api-docs:content/api_docs'
+  'content-avatar:content/avatar'
+  'content-configs:content/configs'
+  'content-fonts:content/fonts'
+  'content-models:content/models'
+  'content-platform-dictionaries:PlatformContent/pc/shared_compression_dictionaries'
+  'content-platform-fonts:PlatformContent/pc/fonts'
+  'content-qt_translations:content/qt_translations'
+  'content-sky:content/sky'
+  'content-sounds:content/sounds'
+  'content-studio_svg_textures:content/studio_svg_textures'
+  'content-terrain:PlatformContent/pc/terrain'
+  'content-textures2:content/textures'
+  'content-textures3:PlatformContent/pc/textures'
+  'extracontent-luapackages:ExtraContent/LuaPackages'
+  'extracontent-models:ExtraContent/models'
+  'extracontent-scripts:ExtraContent/scripts'
+  'extracontent-textures:ExtraContent/textures'
+  'extracontent-translations:ExtraContent/translations'
+  'Libraries:'
+  'LibrariesQt5:'
+  'Plugins:Plugins'
+  'redist:'
+  'RobloxStudio:'
+  'shaders:shaders'
+  'ssl:ssl'
+  'studiocontent-models:StudioContent/models'
+  'studiocontent-textures:StudioContent/textures'
+  'StudioFonts:StudioFonts'
+  'WebView2:'
+  'WebView2RuntimeInstaller:WebView2RuntimeInstaller'
+)
+
+source=("${_packages[@]/%:*/.zip}")
+source=("${source[@]/#/https://setup.rbxcdn.com/${_guid}-}")
+noextract=("${source[@]##*/}")
+source+=("roblox-studio.sh" "roblox-studio.desktop" "roblox-studio.xml")
+
+sha256sums=(
+  '5cc8509882515d50e8c65602516a5dbc291092b24bc6ce0b2105ada1f7733dbc'
+  '505535d5337712c989c8616d0dd38a238ccb1f0e3a4eb6e1fb97020bfdeb02ff'
+  '7c538b77e715e90797556b3706c5f5ef7f54a37327a59d013f19b7eafda603b1'
+  'a989549eb842cb2bfac5dbeaf5d47df7e5bae83903a3c83833c524757ccc8dc3'
+  '2a8ae219e7b325a348f5f898ee7635b731117ec008549d900e228ec680c5932a'
+  '4a1d840ce684729d04d86b7d11c83bc6d8a3456a380b029413573ea97e1c54f6'
+  '21f2759a5148c427118911ae402be2a2def56f29bedbd33ace3ed2ed714422fb'
+  'bd9d84b18399042e0478ccdc989081d48a82279a498b36efaa197a317e01df76'
+  '5379b55ef0504dbf582c5c80cf4121a762674043193e5ace5956778b46095d69'
+  '6620658a6288e6b58b8d86aaef4e7734e10778974e9a01d364fc7aac4d35f10b'
+  '66526e43d2c9c9a18141ac2d41a0629fec1f11a21ebd6a12a9997f33b0fcc8ff'
+  'c79f0eeb2bca4905c585c50333db3c6f727a554f5db82e64948f93668fbc18aa'
+  '5a3aae5657899b6452004f3f43f122cb6c166c99b7261efbeb965da906626ed8'
+  '4e204f97e86eb85221cf0ffe357ececbd29344bda85f6bc599bf63e8339e3600'
+  '80e94cd6207f71b8a703037cbc769c43f00a211c94f37df49f8dbbf52ff63736'
+  '9ee8b87863cdf22aa83cbb7410b5762720faf24afac78be37fc72f52a335bdff'
+  '73c9d9a9333623a070ccc1e5f6cf325d83f1ef9ce35c4d255b66a1733f6e6a91'
+  '95e9eff8449cd58a954842fbb1ad61edf4438dedb1718b4a7f46274ec1c7c3fd'
+  '7dce5d9d17df6b839ee7fe748e62c1ff624570db893572fa45ee8aa83c1b34a2'
+  'cbd320e4deb8b5f5ee9b758c1aa7eace912d01a2044cbb667e48f4ca6f0d0a31'
+  '01e037a6b01c55c80509a87dae389623deb967b39adf922ca980707f75022234'
+  '8f7a11dd205835f032e64cf2dde927b5a2825937e55b1672e2c0b1cc65c681a7'
+  'ee1388f1c11f8225259387959e559e295d673ef71e320f3ebd7a569e6467ad9f'
+  '9dc5c028121bb7bb5605c5da57558fa122a36f181e85276e7ddfabbd0a0adb34'
+  '336c248303ef778dd1ceeddee133a43b44ad17034d4f3db48df3fe389d7688a5'
+  'f6f234d89f749c96863a1c576c4332862eec270be0b743edbc51658fcfe11095'
+  'd14aaea3a4e9a72732d1fbf3f9618a05918db734e4924702b2cd717536800533'
+  '0777418626e54e4e7a444740de7dc28f2b6bc3bd3cde0e0268991ce4d2d8ba5c'
+  '2720b19ac2f4e38c0ce7dbd0621c49ac67ffc67c9f7338cbfda9247d4defc123'
+  '0f5d7984686372cc18973f5b06207cf858ccea3cc689ce43c248b7a33d3b9d38'
+  'ce58319ac02e9d5f7184bc3c9341b45728d7b96b84ade5e1f2c2338550b09550'
+  '67f6cc758282fbd9870886a6dcd5cdfaac23f0897ffb7c8dece8aa2c65dcf725'
+  '2f1241543ec11290a56fc04b8f9bc7277cad63cde273eac58fbcd6c6f7689fe3'
+  '72558fa5276689911cc24c7095214db9699c5e1f2b90085005d1bc0abba7344a'
+  'a10dd38b9eaabecf0626c321e818ed8edc723102bf7576a542bb39458cb1923b'
+  '59c8d1c3419c93198e0c65d50ec5dbcd0c15779bccfc8d2f013d6d34dfa0bbae'
+  'd03b4cdbe62d6da8ebd5a60a1a14d8bb7c68458b215a2c33b7064685e2ed068b'
+)
+
+prepare() {
+  local entry dest
+  rm -rf studio
+  for entry in "${_packages[@]}"; do
+    dest="studio/${entry#*:}"
+    mkdir -p "$dest"
+    # the archives use backslashes as path separators
+    bsdtar -xf "${_guid}-${entry%%:*}.zip" -C "$dest" -s ',\\,/,g'
+  done
+
+  printf '%s\r\n' \
+    '<?xml version="1.0" encoding="UTF-8"?>' \
+    '<Settings>' \
+    '	<ContentFolder>content</ContentFolder>' \
+    '	<BaseUrl>http://www.roblox.com</BaseUrl>' \
+    '</Settings>' > studio/AppSettings.xml
+
+  rm -rf icons
+  mkdir icons
+  wrestool -x -t14 studio/RobloxStudioBeta.exe -o icons/studio.ico
+  icotool -x -o icons icons/studio.ico
+}
+
+package() {
+  install -d "${pkgdir}/opt"
+  cp -r studio "${pkgdir}/opt/roblox-studio"
+  chmod -R u=rwX,go=rX "${pkgdir}/opt/roblox-studio"
+
+  install -Dm755 roblox-studio.sh "${pkgdir}/usr/bin/roblox-studio"
+  install -Dm644 roblox-studio.desktop -t "${pkgdir}/usr/share/applications"
+  install -Dm644 roblox-studio.xml -t "${pkgdir}/usr/share/mime/packages"
+
+  local size
+  for size in 16 32 48 256; do
+    install -Dm644 icons/studio_*_"${size}x${size}"x32.png \
+      "${pkgdir}/usr/share/icons/hicolor/${size}x${size}/apps/roblox-studio.png"
+  done
+
+  install -Dm644 studio/RobloxStudio_license.html \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE.html"
+}
