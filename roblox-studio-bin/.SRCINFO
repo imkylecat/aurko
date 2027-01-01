@@ -1,4 +1,4 @@
-pkgbase = roblox-studio
+pkgbase = roblox-studio-bin
 	pkgdesc = Roblox Studio, run through Proton
 	pkgver = 0.751.0.7511608
 	pkgrel = 1
@@ -11,6 +11,8 @@ pkgbase = roblox-studio
 	depends = hicolor-icon-theme
 	depends = python
 	depends = steam
+	provides = roblox-studio
+	conflicts = roblox-studio
 	conflicts = cider-studio
 	conflicts = cider-studio-bin
 	noextract = version-0f7d2691d8c34f57-ApplicationConfig.zip
@@ -124,4 +126,4 @@ pkgbase = roblox-studio
 	sha256sums = 59c8d1c3419c93198e0c65d50ec5dbcd0c15779bccfc8d2f013d6d34dfa0bbae
 	sha256sums = d03b4cdbe62d6da8ebd5a60a1a14d8bb7c68458b215a2c33b7064685e2ed068b
 
-pkgname = roblox-studio
+pkgname = roblox-studio-bin

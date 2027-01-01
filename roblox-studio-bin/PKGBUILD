@@ -1,4 +1,4 @@
-pkgname=roblox-studio
+pkgname=roblox-studio-bin
 pkgver=0.751.0.7511608
 pkgrel=1
 _guid=version-0f7d2691d8c34f57
@@ -8,7 +8,8 @@ url="https://create.roblox.com"
 license=('LicenseRef-Roblox')
 depends=('bash' 'hicolor-icon-theme' 'python' 'steam')
 makedepends=('icoutils')
-conflicts=('cider-studio' 'cider-studio-bin')
+provides=('roblox-studio')
+conflicts=('roblox-studio' 'cider-studio' 'cider-studio-bin')
 options=('!strip' '!debug')
 install=roblox-studio.install
 

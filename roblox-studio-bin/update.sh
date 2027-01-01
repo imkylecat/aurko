@@ -29,7 +29,7 @@ mapfile -t old_sums < <(sed -n "s/^  '\([0-9a-f]\{64\}\)'$/\1/p" PKGBUILD)
 
 if [[ $(cut -d' ' -f1 <<< "$manifest" | sort) != "$(printf '%s\n' "${packages[@]}" | sort)" ]]; then
   # exit cleanly so the other packages still get updated
-  echo "::warning::roblox-studio $latest has a different set of archives; update _packages by hand"
+  echo "::warning::roblox-studio-bin $latest has a different set of archives; update _packages by hand"
   exit 0
 fi
 
