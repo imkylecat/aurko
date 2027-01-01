@@ -18,12 +18,28 @@ sha256sums=('9919925e95236aa14c0ec6f830d1707bd39a188f1e6f7bd9f426b81171c68a0f')
 sha256sums_x86_64=('5fafae9c5ff85c37deb12e4addfc04a24cef7c042cee8a0acbaa8f57d312b8b1')
 sha256sums_aarch64=('9c825021670829354b562cf6fe6bc2a3cd41003aaa54ac6b4ccbaeccda2cf0f6')
 
+build() {
+  chmod +x "agent-host-${pkgver}-linux-${CARCH}"
+  local shell
+  for shell in bash zsh fish; do
+    HOME="${srcdir}/home" GROK_HOME="${srcdir}/home/.grok" \
+      "./agent-host-${pkgver}-linux-${CARCH}" completions "$shell" > "grok.$shell"
+  done
+}
+
 package() {
   install -Dm755 "${srcdir}/agent-host-${pkgver}-linux-${CARCH}" \
     "${pkgdir}/usr/bin/agent-host"
 
   ln -s agent-host "${pkgdir}/usr/bin/grok"
   ln -s agent-host "${pkgdir}/usr/bin/agent"
+
+  install -Dm644 "${srcdir}/grok.bash" \
+    "${pkgdir}/usr/share/bash-completion/completions/grok"
+  install -Dm644 "${srcdir}/grok.zsh" \
+    "${pkgdir}/usr/share/zsh/site-functions/_grok"
+  install -Dm644 "${srcdir}/grok.fish" \
+    "${pkgdir}/usr/share/fish/vendor_completions.d/grok.fish"
 
   install -Dm644 "${srcdir}/requirements.toml" \
     "${pkgdir}/etc/grok/requirements.toml"
