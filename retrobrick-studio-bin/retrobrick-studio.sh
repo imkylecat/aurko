@@ -139,8 +139,13 @@ desktop_settings() {
     "\"FontSmoothingOrientation\"=dword:0000000$([[ $order == bgr ]] && echo 0 || echo 1)" ''
 }
 
+# Studio can write here, and could have put links to somewhere else in place of these.
+for file in "$data/retrobrick-studio"/{desktop.reg,.runtime,.steam,prefix} "$data/retrobrick-studio/.steam"/*; do
+  [[ -L $file ]] && rm -f "$file"
+done
 mkdir -p "$data/retrobrick-studio"/{.runtime,.steam,prefix}
-desktop_settings > "$data/retrobrick-studio/desktop.reg"
+rm -f "$data/retrobrick-studio/desktop.reg"
+(set -o noclobber; desktop_settings > "$data/retrobrick-studio/desktop.reg")
 
 # Proton and the runtime lock files in their own folders, so they get throwaway
 # copy-on-write views and the real ones stay untouched.
