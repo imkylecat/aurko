@@ -2,7 +2,7 @@
 
 pkgname=retrobrick-player-bin
 pkgver=0.04.85.26357
-pkgrel=3
+pkgrel=4
 _app=33f17d17bd1f25c6836416aa2353f534cb013424cd904142cad930bfeff56bff
 # the Windows launcher, which has the icon; it does not need to follow the player
 _icon=9465fcfa15598b8976ac997070117f86ddd64be1d775566847ec361b8ecf7d4c
@@ -32,13 +32,14 @@ depends=(
   'sdl2'
   'systemd'
   'util-linux'
+  'wayland'
   'webkit2gtk-4.1'
   'wireplumber'
   'xdg-utils'
   'xorg-xwayland'
   'zlib'
 )
-makedepends=('icoutils' 'imagemagick' 'libseccomp')
+makedepends=('icoutils' 'imagemagick' 'libseccomp' 'wayland-protocols')
 checkdepends=('desktop-file-utils')
 provides=('retrobrick-player')
 conflicts=('retrobrick-player')
@@ -50,19 +51,23 @@ source=(
   'retrobrick-player.sh'
   'sandbox.sh'
   'sound.conf'
+  'sound.sh'
   'openbox.xml'
   'seccomp.c'
+  'wayland-filter.c'
   'retrobrick-player.desktop'
 )
 noextract=("${pkgname}-${pkgver}.tar.gz")
 sha256sums=(
   "$_app"
   "$_icon"
-  '727ed0296bbb318218efd15c4c6cafe9969df2565712cd58c41ab70eb27dfe77'
-  '71927ad04a3de2636581f2b4671df6b058afdba256c7fbca152a085daa224976'
-  '057c527a27419c10c30e6276ca7ce2158c6b863e2c70c61acb457bc650677f72'
+  'b116e346b1810fddb7f5ca829c986e95ccb809c69c3662512afff83b3a7040a0'
+  '96dc7d0a3461c305b01f7b8533ffc69e651d5edb39c8e3aae5c090aa7ecb8d9f'
+  'ddfdfbbce291cda6d751bcd59e2ff5b5237dea10909f29d30ffc89a02321d674'
+  'ca36bac54ff65a3549170c692c95b46e6f147b898193b8bd2cba9ec781622401'
   '53190a9e4b5a835fc8d47f52b401687322632eab59d239b031b4e2b5eb244ba6'
   'c7acfc20bbfea1c19bf050cc0a4112366a017cf1f37abcbcf893939dbd8c2d99'
+  '77f1094eeac47261a0f7db2280f30d56820df72bbf472b2d1dd2a4f6c4415205'
   '696fdacb43fb752f1b0cf2bbc41ad87db694b4337ccd3ef00965dbeedc3eb9e7'
 )
 
@@ -83,11 +88,18 @@ build() {
   # shellcheck disable=SC2086
   gcc $CPPFLAGS $CFLAGS -o seccomp seccomp.c $LDFLAGS -lseccomp
   ./seccomp strict > seccomp.bpf
+
+  local protocol=/usr/share/wayland-protocols/staging/security-context/security-context-v1.xml
+  wayland-scanner client-header "$protocol" security-context-v1.h
+  wayland-scanner private-code "$protocol" security-context-v1.c
+  # shellcheck disable=SC2086
+  gcc $CPPFLAGS $CFLAGS -o wayland-filter wayland-filter.c security-context-v1.c $LDFLAGS -lwayland-client
 }
 
 check() {
   bash -n retrobrick-player.sh
   bash -n sandbox.sh
+  bash -n sound.sh
   desktop-file-validate retrobrick-player.desktop
 }
 
@@ -98,6 +110,7 @@ package() {
 
   install -Dm755 retrobrick-player.sh "${pkgdir}/usr/bin/retrobrick-player"
   install -Dm755 sandbox.sh "${pkgdir}/usr/lib/retrobrick-player/sandbox"
+  install -Dm755 wayland-filter sound.sh -t "${pkgdir}/usr/lib/retrobrick-player"
   install -Dm644 sound.conf openbox.xml seccomp.bpf -t "${pkgdir}/usr/lib/retrobrick-player"
   install -Dm644 retrobrick-player.desktop -t "${pkgdir}/usr/share/applications"
 

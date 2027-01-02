@@ -36,7 +36,7 @@ args=(
 )
 [[ ${link[browsertrackerid]:-} =~ ^[0-9]{1,32}$ ]] && args+=(--browserTrackerId "${link[browsertrackerid]}")
 
-exec /usr/lib/retrobrick-player/sandbox retrobrick-player \
+exec /usr/lib/retrobrick-player/sandbox retrobrick-player x11 \
   --ro-bind /opt/retrobrick-player /opt/retrobrick-player \
   --disable-userns \
   --setenv SDL_VIDEODRIVER x11 \
