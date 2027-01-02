@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Runs an untrusted program with its own display, network, process list and home.
 #
-#   sandbox name [bwrap options] -- command [arguments]
+#   sandbox name wayland|x11 [bwrap options] -- command [arguments]
+#
+# With wayland, its windows are ordinary windows on the desktop. With x11, it gets
+# an X server to itself, which is one window.
 #
 # The program can use the graphics card, play sound, listen to the microphone and
 # reach the internet. It cannot see the real home folder, the clipboard, other
@@ -17,13 +20,15 @@ if [[ $1 == --stage=* ]]; then
   shift
 fi
 name=$1
-shift
+mode=$2
+shift 2
 
 data="${XDG_DATA_HOME:-$HOME/.local/share}/$name"
 wayland="${WAYLAND_DISPLAY:-wayland-0}"
 [[ $wayland == /* ]] || wayland="$XDG_RUNTIME_DIR/$wayland"
 pulse="$XDG_RUNTIME_DIR/pulse/native"
 sound=/tmp/sound
+display=/tmp/display
 uid=1000
 user=player
 home=/home/$user
@@ -93,7 +98,7 @@ start)
 
   # Keeps a hostile program from using up all process numbers.
   exec systemd-run --user --scope --quiet --collect --property TasksMax=4096 \
-    -- "$self" --stage=network "$name" "$@"
+    -- "$self" --stage=network "$name" "$mode" "$@"
   ;;
 
 network)
@@ -107,7 +112,7 @@ network)
   exec pasta --quiet --config-net --ipv4-only --ns-ifname eth0 \
     --address "$subnet.23" --netmask 24 --gateway "$subnet.1" --dns-forward "$subnet.1" \
     --no-map-gw --map-guest-addr none --tcp-ports none --udp-ports none --tcp-ns none --udp-ns none \
-    -- "$self" --stage=routes "$name" "$@"
+    -- "$self" --stage=routes "$name" "$mode" "$@"
   ;;
 
 routes)
@@ -129,43 +134,56 @@ routes)
   # one private IPC namespace.
   exec bwrap --unshare-user --uid $uid --gid $uid --unshare-ipc --unshare-pid --die-with-parent \
     --dev-bind / / --proc /proc --tmpfs /tmp \
-    -- "$self" --stage=session "$name" "$@"
+    -- "$self" --stage=session "$name" "$mode" "$@"
   ;;
 
 session)
-  # X11 programs can read and control each other, so this one gets an X server to
-  # itself. That server is one ordinary window, and does not share the clipboard (-clipboard would). It
-  # starts at four fifths of the smallest monitor.
-  size=$(head -qn 1 /sys/class/drm/card*-*/modes 2> /dev/null | sort -V | head -n 1)
-  [[ $size =~ ^([0-9]+)x([0-9]+)$ ]] || size=1920x1080
-  size="$((${size%x*} * 4 / 5))x$((${size#*x} * 4 / 5))"
-  mkdir -p -m 1777 /tmp/.X11-unix
-  bwrap "${base[@]}" --ro-bind /usr /usr "${graphics[@]}" --dev-bind-try /dev/dri /dev/dri --unshare-net \
-    --bind /tmp/.X11-unix /tmp/.X11-unix --ro-bind "$wayland" /run/wayland \
-    --setenv HOME /tmp --setenv XDG_RUNTIME_DIR /tmp --setenv WAYLAND_DISPLAY /run/wayland \
-    --remount-ro / \
-    -- Xwayland :0 -geometry "$size" -decorate -noreset -br -ac -nolisten tcp &> /dev/null < /dev/null &
-  display=$!
+  # Everything on the screen goes through a filter, which hides the clipboard, screen
+  # capture and all else that reaches beyond the program's own windows.
+  title=()
+  [[ $mode == x11 ]] && title=("$(sed -n 's/^Name=//p' "/usr/share/applications/$name.desktop")")
+  mkdir "$display"
+  bwrap "${base[@]}" --ro-bind /usr /usr --unshare-net --unshare-ipc \
+    --ro-bind "$here/wayland-filter" /run/wayland-filter \
+    --bind "$display" /run/display --ro-bind "$wayland" /run/wayland \
+    --setenv HOME /tmp --setenv XDG_RUNTIME_DIR /tmp --remount-ro / \
+    -- /run/wayland-filter /run/wayland /run/display/wayland "$name" "${title[@]}" < /dev/null &
+  screen=$!
+  ready="$display/wayland"
 
-  # The same goes for sound: one speaker and one microphone, from a server of its own.
+  # X11 programs can read and control each other, so this one gets an X server to
+  # itself. It starts at four fifths of the smallest monitor.
+  if [[ $mode == x11 ]]; then
+    for _ in {1..250}; do [[ -S $ready ]] && break; sleep 0.02; done
+    size=$(head -qn 1 /sys/class/drm/card*-*/modes 2> /dev/null | sort -V | head -n 1)
+    [[ $size =~ ^([0-9]+)x([0-9]+)$ ]] || size=1920x1080
+    size="$((${size%x*} * 4 / 5))x$((${size#*x} * 4 / 5))"
+    mkdir -p -m 1777 /tmp/.X11-unix
+    bwrap "${base[@]}" --ro-bind /usr /usr "${graphics[@]}" --dev-bind-try /dev/dri /dev/dri --unshare-net \
+      --bind /tmp/.X11-unix /tmp/.X11-unix --ro-bind "$ready" /run/wayland \
+      --setenv HOME /tmp --setenv XDG_RUNTIME_DIR /tmp --setenv WAYLAND_DISPLAY /run/wayland \
+      --remount-ro / \
+      -- Xwayland :0 -geometry "$size" -decorate -noreset -br -ac -nolisten tcp &> /dev/null < /dev/null &
+    screen=$!
+    ready=/tmp/.X11-unix/X0
+  fi
+
+  # The same goes for sound.
   if [[ -S $pulse ]]; then
     mkdir "$sound"
-    # shellcheck disable=SC2016
     bwrap "${base[@]}" --ro-bind /usr /usr --unshare-net --unshare-ipc \
       --bind "$sound" /run/sound --ro-bind "$pulse" /run/pulse \
-      --ro-bind "$here/sound.conf" /run/sound.conf \
+      --ro-bind "$here/sound.conf" /run/sound.conf --ro-bind "$here/sound.sh" /run/sound.sh \
       --setenv HOME /tmp --setenv XDG_RUNTIME_DIR /run/sound --setenv PULSE_SERVER unix:/run/pulse \
       --remount-ro / \
-      -- /bin/bash -c 'pipewire -c /run/sound.conf &
-        until [[ -S /run/sound/pipewire-0 ]]; do sleep 0.02; done
-        exec wireplumber -p policy' &> /dev/null < /dev/null &
+      -- /bin/bash /run/sound.sh &> /dev/null < /dev/null &
   fi
 
   for _ in {1..250}; do
-    [[ -S /tmp/.X11-unix/X0 ]] && [[ ! -d $sound || -S $sound/pipewire-0 ]] && break
+    [[ -S $ready ]] && [[ ! -d $sound || -S $sound/pipewire-0 ]] && break
     sleep 0.02
   done
-  [[ -S /tmp/.X11-unix/X0 ]] || die "the private display did not start"
+  [[ -S $ready ]] || { notify "Cannot open a window on this desktop."; exit 1; }
 
   # Stops the program when its folder is full. Someone who is over the limit can
   # still start it, with a little room to work in, to clean up.
@@ -181,9 +199,9 @@ session)
 
   # Closing the window ends the program, and the other way around. Files are limited to
   # 4 GB each, and a core size of 1 byte keeps crashes away from the system's crash handler.
-  prlimit --fsize=$((4 << 30)) --core=1 "$self" --stage=jail "$name" "$@" <&0 &
+  prlimit --fsize=$((4 << 30)) --core=1 "$self" --stage=jail "$name" "$mode" "$@" <&0 &
   code=0
-  wait -n -p ended "$display" "$disk" $! || code=$?
+  wait -n -p ended "$screen" "$disk" $! || code=$?
   if [[ $ended == "$disk" ]]; then
     notify "Stopped, because its folder passed the 20 GB limit. Nothing was deleted: $data"
     exit 1
@@ -201,13 +219,21 @@ jail)
     --ro-bind /usr/lib /usr/lib --ro-bind-try /usr/lib32 /usr/lib32
     --symlink lib /usr/lib64 --symlink bin /usr/sbin
     --ro-bind-try /sys/devices/system/cpu /sys/devices/system/cpu
-    --ro-bind /tmp/.X11-unix/X0 /tmp/.X11-unix/X0
-    --ro-bind "$here/openbox.xml" /etc/xdg/openbox/rc.xml
     --setenv HOME $home --setenv USER $user --setenv LOGNAME $user --setenv SHELL /bin/sh
-    --setenv XDG_RUNTIME_DIR "$run" --setenv DISPLAY :0
+    --setenv XDG_RUNTIME_DIR "$run"
   )
+  programs=(bash sh sleep pactl pipewire-pulse)
+  if [[ $mode == x11 ]]; then
+    programs+=(openbox)
+    args+=(
+      --ro-bind /tmp/.X11-unix/X0 /tmp/.X11-unix/X0 --setenv DISPLAY :0
+      --ro-bind "$here/openbox.xml" /etc/xdg/openbox/rc.xml
+    )
+  else
+    args+=(--ro-bind "$display/wayland" "$run/wayland-0" --setenv WAYLAND_DISPLAY wayland-0)
+  fi
   # Libraries are all there, but only the programs and data that are needed.
-  for file in bash sh sleep pactl openbox pipewire-pulse; do
+  for file in "${programs[@]}"; do
     args+=(--ro-bind "/usr/bin/$file" "/usr/bin/$file")
   done
   for file in X11 alsa ca-certificates drirc.d egl fontconfig fonts gcc glib-2.0 glvnd gtk-3.0 \
@@ -254,10 +280,14 @@ jail)
   # shellcheck disable=SC2016
   exec 18< <(printf '%s\0' "${args[@]}" --remount-ro /)
   exec env -i /usr/bin/bwrap --args 18 -- /bin/bash -c '
-    openbox --sm-disable &> /dev/null &
+    [[ -n ${DISPLAY:-} ]] && openbox --sm-disable &> /dev/null &
     if [[ -S $XDG_RUNTIME_DIR/pipewire-0 ]]; then
       pipewire-pulse &> /dev/null &
-      for _ in {1..100}; do [[ $(pactl info 2> /dev/null) == *"Default Sink: speaker"*"Default Source: microphone"* ]] && break; sleep 0.02; done
+      for i in {1..100}; do
+        info=$(pactl info 2> /dev/null)
+        [[ $info == *"Default Sink: sink-"* ]] && [[ $i -gt 50 || $info == *"Default Source: source-"* ]] && break
+        sleep 0.02
+      done
     fi
     exec "$@"' bash "$@"
   ;;

@@ -2,7 +2,7 @@
 
 pkgname=retrobrick-studio-bin
 pkgver=0.17.95.26364
-pkgrel=3
+pkgrel=4
 _app=74208d085ae16b8bd1413043028c8c587adde1726469166ed7bce95b6b5eddc2
 _content=8b76429ef696d211e7c93319a2c3d14dcffd1ee25b7112ec9c676629f21546e2
 _platform=854b4364243fdd520319bdc7dd66672b939b818c72ab35e066b902b88f355c47
@@ -13,22 +13,24 @@ license=('LicenseRef-Retrobrick')
 depends=(
   'bash'
   'bubblewrap'
+  'fontconfig'
   'hicolor-icon-theme'
   'iproute2'
   'libnotify'
   'libpulse'
-  'openbox'
   'passt'
   'pipewire'
   'pipewire-pulse'
+  'proton-ge-custom-bin'
   'python'
   'steam'
   'systemd'
   'util-linux'
+  'wayland'
   'wireplumber'
-  'xorg-xwayland'
+  'xorg-xrdb'
 )
-makedepends=('icoutils' 'imagemagick' 'libseccomp')
+makedepends=('icoutils' 'imagemagick' 'libseccomp' 'wayland-protocols')
 checkdepends=('desktop-file-utils')
 provides=('retrobrick-studio')
 conflicts=('retrobrick-studio')
@@ -42,8 +44,9 @@ source=(
   'retrobrick-studio.sh'
   'sandbox.sh'
   'sound.conf'
-  'openbox.xml'
+  'sound.sh'
   'seccomp.c'
+  'wayland-filter.c'
   'retrobrick-studio.desktop'
 )
 noextract=("${pkgname}"-{app,content,platform}"-${pkgver}.zip")
@@ -51,12 +54,13 @@ sha256sums=(
   "$_app"
   "$_content"
   "$_platform"
-  'd08ce16e817fd77915dec57d633634b63885a0eafefe912056600534ca2ad478'
-  '71927ad04a3de2636581f2b4671df6b058afdba256c7fbca152a085daa224976'
-  '057c527a27419c10c30e6276ca7ce2158c6b863e2c70c61acb457bc650677f72'
-  '177ca67f9df4fcd75a86f4c0469f288f832939b4ee306543fc2d0ad4f0443005'
+  '9efb966e0ba139b17576e35a36514430c14c3897c64f3f71297e2f087a026dea'
+  '96dc7d0a3461c305b01f7b8533ffc69e651d5edb39c8e3aae5c090aa7ecb8d9f'
+  'ddfdfbbce291cda6d751bcd59e2ff5b5237dea10909f29d30ffc89a02321d674'
+  'ca36bac54ff65a3549170c692c95b46e6f147b898193b8bd2cba9ec781622401'
   'c7acfc20bbfea1c19bf050cc0a4112366a017cf1f37abcbcf893939dbd8c2d99'
-  'a9d5963ecc6d08ad55e6175186c784783b5b02b892b83673277ba83047f352da'
+  '77f1094eeac47261a0f7db2280f30d56820df72bbf472b2d1dd2a4f6c4415205'
+  '8b047ec86d6e13dbb48b4be70cd0e290eac920de8344c650be736a4b8964d8c6'
 )
 
 prepare() {
@@ -85,11 +89,18 @@ build() {
   # shellcheck disable=SC2086
   gcc $CPPFLAGS $CFLAGS -o seccomp seccomp.c $LDFLAGS -lseccomp
   ./seccomp proton > seccomp.bpf
+
+  local protocol=/usr/share/wayland-protocols/staging/security-context/security-context-v1.xml
+  wayland-scanner client-header "$protocol" security-context-v1.h
+  wayland-scanner private-code "$protocol" security-context-v1.c
+  # shellcheck disable=SC2086
+  gcc $CPPFLAGS $CFLAGS -o wayland-filter wayland-filter.c security-context-v1.c $LDFLAGS -lwayland-client
 }
 
 check() {
   bash -n retrobrick-studio.sh
   bash -n sandbox.sh
+  bash -n sound.sh
   desktop-file-validate retrobrick-studio.desktop
 }
 
@@ -101,7 +112,8 @@ package() {
 
   install -Dm755 retrobrick-studio.sh "${pkgdir}/usr/bin/retrobrick-studio"
   install -Dm755 sandbox.sh "${pkgdir}/usr/lib/retrobrick-studio/sandbox"
-  install -Dm644 sound.conf openbox.xml seccomp.bpf -t "${pkgdir}/usr/lib/retrobrick-studio"
+  install -Dm755 wayland-filter sound.sh -t "${pkgdir}/usr/lib/retrobrick-studio"
+  install -Dm644 sound.conf seccomp.bpf -t "${pkgdir}/usr/lib/retrobrick-studio"
   install -Dm644 retrobrick-studio.desktop -t "${pkgdir}/usr/share/applications"
 
   local size

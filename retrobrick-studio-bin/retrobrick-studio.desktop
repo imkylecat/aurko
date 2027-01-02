@@ -7,3 +7,4 @@ Icon=retrobrick-studio
 Terminal=false
 Categories=Development;
 MimeType=x-scheme-handler/retrobrick-studio;
+StartupWMClass=steam_app_retrobrick-studio
