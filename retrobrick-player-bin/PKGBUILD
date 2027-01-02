@@ -2,7 +2,7 @@
 
 pkgname=retrobrick-player-bin
 pkgver=0.04.85.26357
-pkgrel=4
+pkgrel=5
 _app=33f17d17bd1f25c6836416aa2353f534cb013424cd904142cad930bfeff56bff
 # the Windows launcher, which has the icon; it does not need to follow the player
 _icon=9465fcfa15598b8976ac997070117f86ddd64be1d775566847ec361b8ecf7d4c
@@ -62,7 +62,7 @@ sha256sums=(
   "$_app"
   "$_icon"
   'b116e346b1810fddb7f5ca829c986e95ccb809c69c3662512afff83b3a7040a0'
-  '96dc7d0a3461c305b01f7b8533ffc69e651d5edb39c8e3aae5c090aa7ecb8d9f'
+  '1c6935092852b8cc0cfd029e31b6facd01f96f468dc62587c6c8d2b6aede52a9'
   'ddfdfbbce291cda6d751bcd59e2ff5b5237dea10909f29d30ffc89a02321d674'
   'ca36bac54ff65a3549170c692c95b46e6f147b898193b8bd2cba9ec781622401'
   '53190a9e4b5a835fc8d47f52b401687322632eab59d239b031b4e2b5eb244ba6'

@@ -50,6 +50,15 @@ disk_used() {
   echo "$total"
 }
 
+# Writes one of our own files in the program's folder. The program could have put a link
+# to somewhere else in its place, so this never follows one. While the program runs, it
+# only gets to read these files, and cannot replace them.
+own_files=(.machine-id desktop.reg log.txt)
+write_own() {
+  [[ -d $data && ! -L $data ]] || die "$data is not a folder"
+  rm -f "$data/$1" && (set -o noclobber; cat > "$data/$1") || die "cannot write $data/$1"
+}
+
 notify() {
   echo "$name: $1" >&2
   timeout 5 notify-send --app-name="$name" --icon=dialog-warning "$name" "$1" 2> /dev/null || true
@@ -92,8 +101,9 @@ start)
   [[ -S $wayland ]] || die "this needs a Wayland session"
   mkdir -p "$data"
   # A machine ID of its own, which also marks the folder as ours for the cleanup on uninstall.
-  [[ $(cat "$data/.machine-id" 2> /dev/null) =~ ^[0-9a-f]{32}$ ]] ||
-    tr -d - < /proc/sys/kernel/random/uuid > "$data/.machine-id"
+  [[ ! -L $data/.machine-id && $(cat "$data/.machine-id" 2> /dev/null) =~ ^[0-9a-f]{32}$ ]] ||
+    tr -d - < /proc/sys/kernel/random/uuid | write_own .machine-id
+  [[ -L $data/desktop.reg ]] && die "$data/desktop.reg is a link, which should not be there"
   rm -f "$data/.sandbox" # the marker of earlier versions
 
   # Keeps a hostile program from using up all process numbers.
@@ -199,13 +209,26 @@ session)
 
   # Closing the window ends the program, and the other way around. Files are limited to
   # 4 GB each, and a core size of 1 byte keeps crashes away from the system's crash handler.
-  prlimit --fsize=$((4 << 30)) --core=1 "$self" --stage=jail "$name" "$mode" "$@" <&0 &
+  # What it prints goes to a log, for when something goes wrong, without sign-in tickets.
+  write_own log.txt < /dev/null
+  exec 9>> "$data/log.txt"
+  exec 8> >(sed -uE 's/[0-9A-Za-z+\/_.=-]{60,}/(removed)/g' | { head -c 5000000 >&9; cat > /dev/null; })
+  logger=$!
+  exec 9>&-
+  prlimit --fsize=$((4 << 30)) --core=1 "$self" --stage=jail "$name" "$mode" "$@" <&0 >&8 2>&1 8>&- &
+  program=$!
+  exec 8>&-
   code=0
-  wait -n -p ended "$screen" "$disk" $! || code=$?
+  wait -n -p ended "$screen" "$disk" "$program" || code=$?
+  [[ $ended == "$program" ]] && wait "$logger"
   if [[ $ended == "$disk" ]]; then
     notify "Stopped, because its folder passed the 20 GB limit. Nothing was deleted: $data"
     exit 1
   fi
+  # 128 + the number of a signal that stands for a crash
+  case $code in
+    132 | 134 | 135 | 136 | 139) notify "It crashed. What it printed before that is in $data/log.txt" ;;
+  esac
   exit $code
   ;;
 
@@ -260,6 +283,10 @@ jail)
     --file 15 /etc/nsswitch.conf --file 16 /etc/machine-id
     --seccomp 17
   )
+
+  for file in "${own_files[@]}"; do
+    [[ -f $data/$file && ! -L $data/$file ]] && args+=(--ro-bind "$data/$file" "$home/$file")
+  done
 
   nested=1
   while (($#)) && [[ $1 != -- ]]; do
